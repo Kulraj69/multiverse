@@ -69,7 +69,7 @@ function table(){
 }
 function modal(title,body){$('mt').textContent=title;$('content').innerHTML=body;$('modal').showModal()}
 function inspect(r){
-  modal(names[r.agent]+' / Generation '+r.gen,`<p>${r===final?'Held-out evaluation · 12 queries × 3,072 rows':'Search evaluation · 6 queries × 2,048 rows'} · seed ${r.dataSeed}</p><h3>Generated JavaScript</h3><pre id="src"></pre><button class="outline" id="download">Download program ↓</button><h3>Paired measurements in milliseconds</h3><pre>${r.pairs.length?'Full sort    Candidate\n'+r.pairs.map(p=>p.map(v=>v.toFixed(4).padEnd(13)).join('')).join('\n'):'Validation failed before timing.'}</pre><details><summary>View baseline code</summary><pre id="baseline"></pre></details>`)
+  modal(names[r.agent]+' / Generation '+r.gen,`<p>${r===final?'Held-out evaluation · 12 queries × 3,072 rows':'Search evaluation · 6 queries × 2,048 rows'} · seed ${r.dataSeed}</p><h3>Generated JavaScript</h3><pre id="src"></pre><button class="outline" id="download">Download program ↓</button><h3>Paired measurements in milliseconds</h3><p>Candidate batch repetitions per timing window: ${r.loops||1}. Times are normalized per batch.</p><pre>${r.pairs.length?'Full sort    Candidate\n'+r.pairs.map(p=>p.map(v=>v.toFixed(4).padEnd(13)).join('')).join('\n'):'Validation failed before timing.'}</pre><details><summary>View baseline code</summary><pre id="baseline"></pre></details>`)
   $('src').textContent=source(r.g);$('baseline').textContent=source(reference)
   $('download').onclick=()=>save('nearest.mjs','export '+source(r.g))
 }
@@ -81,7 +81,7 @@ $('learn').onclick=()=>modal('How Agent Darwin works',`<h3>01 / The task</h3><p>
 <h3>02 / The population</h3><p>A genome specifies a selection algorithm, loop width, early exit and an optional lossy shortcut. Atlas mutates the global leader. Vega refines its own best program. Lyra can recombine two parents. Orion explores riskier changes. Lines show actual parents. Repeated genomes are possible.</p>
 <h3>03 / The oracle</h3><p>An independent reference checks IDs and ordering, including ties and nonstandard dimensions. A failed check disqualifies the candidate before timing. Passing a finite test suite is evidence, not a proof.</p>
 <h3>04 / Selection versus validation</h3><p>Node labels summarize seven paired search timings against a full sort. Only the best program advances to 21 fresh paired timings on a larger batch, with the other workers idle. The headline uses this holdout. The percentile bootstrap interval resamples paired speedups 1,500 times and describes within-run variation only.</p>
-<h3>05 / Try a control</h3><p>Keep the seed, hardware and workload fixed. Switch to Random control. Both policies get the same number of proposals, including failed ones. Compare holdouts across multiple seeds. This tests the whole search policy including initialization. It does not isolate crossover.</p>
+<h3>05 / Try a control</h3><p>Keep the seed, hardware and workload fixed. Switch to Matched control for identical founders followed by random exact kernels. Random control draws unrestricted programs from the very first generation. Both policies get the same number of proposals, including failed ones. Compare holdouts across multiple seeds. This tests the whole search policy including initialization. It does not isolate crossover.</p>
 <h3>06 / Reading the result</h3><p>A 5× speedup means the candidate took one fifth as long in the median pair. Saved reports stay in this browser. The exported file includes raw pairs, configurations, timestamps and parent links.</p>`)
 function choose(e){
   const el=e.target.closest('[data-id],[data-tab],[data-history]')
@@ -94,10 +94,12 @@ document.addEventListener('click',choose)
 $('graph').onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();choose(e)}}
 function describe(r){return 'G0'+r.gen+' · '+names[r.agent]+' / '+gene(r.g)+' → '+(r.ratio?ratio(r.ratio):'rejected')+' · '+r.pass+'/'+r.total}
 function restore(r,where){
-  report=r;opts=r.opts;rows=r.archive;final=r.final;stage=where+' · '+kinds[opts.kind]+' / '+opts.seed
+  report=r;opts=r.opts;rows=r.archive;final=r.final;stage=where+' · '+kinds[opts.kind]+' / '+opts.seed+' · '+opts.method
   log=rows.map(describe);selected=null;tab='rank'
   if(final)log.push('Held-out speedup '+ratio(final.ratio))
   $('export').disabled=false;display()
+  const peer=history.find(t=>r.at&&t.at!==r.at&&t.compute===r.compute&&t.opts.seed===opts.seed&&t.opts.kind===opts.kind&&t.opts.generations===opts.generations&&t.opts.method!==opts.method&&t.opts.at===opts.at&&t.final?.ratio)
+  $('compare').textContent=peer&&final?.ratio?'Matched history · '+r.compute+' / seed '+opts.seed+'   —   '+opts.method+' '+ratio(final.ratio)+'   vs   '+peer.opts.method+' '+ratio(peer.final.ratio)+'   ·   '+((final.ratio/peer.final.ratio-1)*100).toFixed(1)+'% change in speedup. Repeat across seeds.':''
 }
 function update(e){
   if(e.type==='candidate'){rows.push(e.row);log.push(describe(e.row))}
@@ -135,7 +137,7 @@ function lock(on){
 }
 $('start').onclick=async()=>{
   if(!$('seed').value||!$('seed').reportValidity())return
-  lock(true);$('msg').textContent='';$('export').disabled=true
+  lock(true);$('compare').textContent='';$('msg').textContent='';$('export').disabled=true
   opts={kind:$('kind').value,method:$('method').value,generations:Number($('generations').value),seed:Number($('seed').value)}
   place=$('runtime').value==='server'?status.runtime:'Browser'
   selected=null;final=null;rows=[];log=[];stage=place+' · Searching';tab='log';display()
@@ -168,3 +170,31 @@ try{
 }catch{}
 $('connector').textContent=status?.profiles?'NASA NeoWs · '+status.profiles+' profiles · '+status.source:'Browser mode available · no API key required'
 lock(false)
+
+$('study').onclick=async()=>{
+  modal('Does evolution beat random search?',`<p>Apple M4 · Node 26.3 · 24 paired trials · 768 proposed programs</p><h3>Result: 12 wins in 24 trials</h3>
+  <p>Both policies found fast programs. In this small search space, neither policy won consistently. Each dot compares one seed on the same workload. The center line marks a tie.</p>
+  <div id="chart"></div>
+  <h3>What did we control?</h3>
+  <p>Both policies start with the same four programs. After that, Darwin selects, mutates and recombines programs. The matched control draws random exact programs. Both receive 16 proposals, with repeats allowed. Order alternates across seeds. The final score comes from fresh queries.</p>
+  <h3>Why is the speedup so large?</h3>
+  <p>Sorting the full dataset spends work ranking thousands of rows that never enter the top eight. Keeping a shortlist avoids that cost. On clustered inputs, losing rows can also be discarded early. The baseline is deliberately simple. These results do not compare against a production vector database.</p>
+  <h3>Try it yourself</h3>
+  <p>Run Evolution, then Matched control with the same settings. A paired comparison appears under the graph. The leaderboard shows search scores, while the headline shows a fresh evaluation of one finalist.</p>
+  <p style="margin-top:20px"><a class="lime" href="https://github.com/Kulraj69/multiverse/blob/main/results/matched.csv" target="_blank" rel="noreferrer">Raw paired timings ↗</a></p>`)
+  const chart=$('chart')
+  try{
+    const sets=await fetch('./pairs.json').then(r=>r.json())
+    chart.innerHTML=sets.map(({label,values,interval})=>{
+      const pct=v=>(100*(v-1)).toFixed(1)+'%'
+      const range=Math.max(.2,...values.map(v=>Math.abs(v.ratio-1)*1.1))
+      const x=v=>260+v/range*235
+      return `<h3>${label} · ${values.filter(v=>v.ratio>1).length}/12 wins</h3>
+      <svg viewBox="0 0 520 96" width="100%" role="img" aria-label="Relative change by seed, positive favors Darwin">
+      <path d="M25 41H495 M260 4V76" stroke="#515964"/>
+      ${values.map(({seed,ratio:r},i)=>`<circle cx="${x(r-1)}" cy="${12+i*5.3}" r="4" fill="${r>1?'#c1fc66':'#cd9cff'}"><title>Seed ${seed} · ${pct(r)}</title></circle>`).join('')}
+      <g fill="#b0bbcd" font-family="monospace" font-size="11"><text x="25" y="91">← Control</text><text x="260" y="91" text-anchor="middle">0%</text><text x="495" y="91" text-anchor="end">Evolution →</text></g></svg>
+      <p>Median change ${pct(interval[0])} · 95% bootstrap interval ${pct(interval[1])} to ${pct(interval[2])}</p>`
+    }).join('')
+  }catch{chart.textContent='See the raw timings linked below.'}
+}

@@ -1,5 +1,5 @@
 import {createServer} from 'node:http'
-import {readFile,writeFile,mkdir,stat} from 'node:fs/promises'
+import {readFile,writeFile,mkdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {run} from './pool.mjs'
@@ -37,7 +37,7 @@ async function refresh(){
 export function config(url){
   const seed=Number(url.searchParams.get('seed')),kind=url.searchParams.get('kind')
   const method=url.searchParams.get('method'),generations=Number(url.searchParams.get('generations'))
-  if(!Number.isInteger(seed)||seed<1||seed>999999||!configs.includes(kind)||!['random','evolve'].includes(method)||![3,4,6].includes(generations))throw Error('Invalid configuration')
+  if(!Number.isInteger(seed)||seed<1||seed>999999||!configs.includes(kind)||!['random','evolve','matched'].includes(method)||![3,4,6].includes(generations))throw Error('Invalid configuration')
   if(kind==='asteroids'&&!feed.anchors.length)throw Error('NASA unavailable')
   return {seed,kind,method,generations,...(kind==='asteroids'?feed:{})}
 }

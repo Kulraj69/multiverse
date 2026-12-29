@@ -37,3 +37,14 @@ test('random control uses the same budget and no parents',async()=>{
  assert.equal(report.archive.length,12)
  assert.ok(report.archive.every(r=>r.parents.length===0))
 })
+test('matched control shares founders and proposes exact variants afterwards',async()=>{
+ const opts={seed:76,kind:'uniform',method:'matched',generations:4}
+ const report=await run(opts)
+ assert.deepEqual(report.archive.slice(0,4).map(r=>r.g),[[1,1,0,0],[2,2,0,0],[1,4,1,0],[1,8,0,1]])
+ assert.ok(report.archive.slice(4).every(r=>r.ratio&&r.parents.length===0))
+ assert.equal(report.archive.filter(r=>r.ratio).length,15)
+})
+test('NASA scaling produces finite features, including constant columns',()=>{
+ const data=features([1,2,3].map(n=>({absolute_magnitude_h:n,orbital_data:{eccentricity:'0.4',inclination:20,semi_major_axis:3,perihelion_distance:2,aphelion_distance:4,orbital_period:400,minimum_orbit_intersection:0.1}})))
+ assert.deepEqual(data[1],[.5,0,0,0,0,0,0,0])
+})

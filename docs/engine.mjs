@@ -94,24 +94,28 @@ export function check(fn,seed,ds) {
   return {pass,total}
 }
 let sink=0
-function time(f,ds){
+function time(f,ds,loops=1){
   const t=performance.now()
-  for(const q of ds.queries)sink^=f(ds.points,q,ds.k)[0]
-  return Math.max(.001,performance.now()-t)
+  for(let i=0;i<loops;i++)for(const q of ds.queries)sink^=f(ds.points,q,ds.k)[0]
+  return (performance.now()-t)/loops
 }
 export function measure(g,ds,seed,count=7){
   const ref=compile(reference),fn=compile(g)
   const {pass,total}=check(fn,seed,ds)
   if(pass!==total)return {pass,total,ratio:null,pairs:[]}
   for(let i=0;i<4;i++){time(fn,ds);time(ref,ds)}
+  // Batch short browser timings above the privacy-reduced clock resolution.
+  let loops=1
+  if(typeof self!=='undefined')while(loops<32&&time(fn,ds,loops)*loops<1)loops*=2
   const pairs=[],rand=random(seed)
   for(let i=0;i<count;i++){
     const first=rand()<.5
-    const a=time(first?fn:ref,ds),b=time(first?ref:fn,ds)
+    const a=time(first?fn:ref,ds,first?loops:1),b=time(first?ref:fn,ds,first?1:loops)
+    if(!a||!b)throw Error('Clock resolution too low')
     pairs.push(first?[b,a]:[a,b])
   }
   const ratios=pairs.map(([b,c])=>b/c)
-  const out={pass,total,ratio:median(ratios),ms:median(pairs.map(p=>p[1])),base:median(pairs.map(p=>p[0])),pairs}
+  const out={pass,total,loops,ratio:median(ratios),ms:median(pairs.map(p=>p[1])),base:median(pairs.map(p=>p[0])),pairs}
   if(count>=15){
     const boot=Array.from({length:1500},()=>median(ratios.map(()=>ratios[Math.floor(rand()*count)]))).sort((a,b)=>a-b)
     out.interval=[boot[37],boot[1462]]
@@ -129,7 +133,8 @@ export function propose(agent,gen,archive,seed,method){
   const own=rank.find(x=>x.agent===agent)
   const starts=[[1,1,0,0],[2,2,0,0],[1,4,1,0],[1,8,0,1]]
   const make=(g,parents,op)=>({g,agent,gen,parents,op,id:gen+'-'+agent})
-  if(gen===1&&method==='evolve')return make(starts[agent],[],'Founder')
+  if(gen===1&&method!=='random')return make(starts[agent],[],'Founder')
+  if(method==='matched')return make([sample(allowed[0]),sample(allowed[1]),sample(allowed[2]),0],[],'Exact random')
   if(method==='random'||!best)return make(allowed.map(sample),[],'Random draw')
   for(let attempt=0;attempt<32;attempt++){
     const a=agent===0?best:agent===1?own||best:sample(rank.slice(0,4))
