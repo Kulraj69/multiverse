@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {setTimeout as wait} from 'node:timers/promises'
 const token=process.env.SPRITES_TOKEN
 if(!token)throw Error('Missing SPRITES_TOKEN')
-const sprite='multiverse-lab', base='/sprites/'+sprite
+const sprite='multiverse-web', base='/sprites/'+sprite
 const rev=(process.env.GITHUB_SHA||'local').slice(0,12)
 const gateway=process.env.NEO_GATEWAY||'http://sprite.internal/v1/gateway/custom_api/gOwZMyuOQeyRZYwipmqZJw'
 async function call(path,method='GET',payload,optional=false){
@@ -16,7 +16,7 @@ async function call(path,method='GET',payload,optional=false){
   try{return JSON.parse(body)}catch{return body.trim().split('\n').filter(Boolean).map(line=>JSON.parse(line)).at(-1)}
 }
 let host=await call(base,'GET',undefined,true)
-if(!host)host=await call('/sprites','POST',{name:sprite})
+if(!host)host=await call('/sprites','POST',{name:sprite,url_settings:{auth:'public'}})
 console.log('Sprite ready',sprite)
 const bundle=execFileSync('tar',['czf','-','docs','server.mjs','pool.mjs'])
 await call(base+'/fs/write?path=/tmp/mv.tar.gz','PUT',bundle)
@@ -28,7 +28,7 @@ if(!/^\/[a-zA-Z0-9_./-]+$/.test(cwd))throw Error('Unexpected working directory')
 const service=await call(base+'/services/http','PUT',{endpoint:{port:8080,protocol:'http'},process:{argv:['/bin/bash','-lc','cd '+cwd+' && exec node server.mjs'],env:{MV_SPRITE:'1',NEO_GATEWAY:gateway,RELEASE:rev,MV_STATE:cwd+'/../data'}}})
 if(service?.error)throw Error('Service registration failed')
 const update=await call(base)
-const uri=update.url||host.url||'https://http--multiverse-lab--default--kulraj-singh.sprites.app'
+const uri=update.url || host.url || 'https://http--multiverse-web--default--kulraj-singh.sprites.app'
 console.log('Public service',uri)
 for(let attempt=0;attempt<10;attempt++){
   await wait(2500)
