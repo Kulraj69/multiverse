@@ -1,2 +1,66 @@
-# multiverse
-Agent Darwin · Parallel evolutionary search for faster programs with correctness gates, live benchmarks and held-out evaluation.
+# Multiverse · Agent Darwin
+
+**Can an evolutionary search agent design a faster vector retrieval kernel without changing the answer?**
+
+[Run on Fly Sprites](https://http--multiverse-lab--default--kulraj-singh.sprites.app/) · [Browser-only lab](https://kulraj69.github.io/multiverse/) · [Research notes](RESEARCH.md) · [Raw paired results](results/matched.csv)
+
+Four search agents generate JavaScript programs, compare their nearest-neighbor results with an independent reference and time the survivors. Select any node to inspect its lineage, source and raw timing pairs. Download a program as an ES module or export the whole experiment. The lab remembers the last 15 runs on this device.
+
+## A one-minute experiment
+
+1. On Fly, choose **NASA · asteroid vectors**, **Evolution**, four generations and seed **609**. Click **Run experiment**. The initial M4 sample is a saved run until you do this.
+2. Select the rejected Orion founder. Skipping dimensions looks cheap but can change which vectors are nearest. Inspect the oracle failures.
+3. Open the finalist. The graph shows its search score. The headline shows its fresh evaluation on a larger dataset.
+4. Keep the seed and workload. Change the policy to **Matched control** and run again. Compare the holdouts. The **Study** panel shows what happened across 24 pairs on an Apple M4.
+
+A single Fly Sprite runs the coordinator and four real Node worker threads. The standalone site runs module Web Workers. Each agent uses an explicit search policy over a bounded program grammar. No model subscription, arbitrary repository execution or VM-per-agent provisioning is involved. The branches are **program ancestry**. Host scheduling determines how much execution overlaps.
+
+## Evidence
+
+| M4 workload | Median evolution speedup vs full sort | Matched random speedup | Evolution wins |
+| --- | ---: | ---: | ---: |
+| Clustered | 21.87× | 22.04× | 7/12 |
+| Uniform | 6.71× | 6.64× | 5/12 |
+
+Both strategies found much faster kernels than a full sort. The paired experiment found **no clear winner between search policies**. This is a small V8 microbenchmark. Results vary with machine load, input distribution and runtime. Read [what the comparison measures](RESEARCH.md) before quoting it.
+
+## Architecture
+
+| File | Role |
+| --- | --- |
+| [Engine](docs/engine.mjs) | Seeded workload generation, compiler, mutations, crossover, reference tests and paired timing |
+| [Workers](docs/worker.mjs) and [pool](pool.mjs) | Four independent execution contexts, generation barriers and timeouts |
+| [Server](server.mjs) | Bounded experiment endpoint, NDJSON event stream and NASA feature cache |
+| [UI](docs/lab.mjs) | Lineage, leaderboard, field guide, comparisons and exports |
+| [Deployment](ops/deploy.mjs) | Versioned tarball, Sprite registration and end-to-end smoke test |
+
+The Fly Custom API connector queries [NASA NeoWs](https://api.nasa.gov/) through the Sprites gateway. Eight numerical features from up to 20 objects become normalized centers for **synthetic** benchmark points. The app caches the centers for six hours, reports data availability and disables the workload if no usable data exists. Browser-only mode runs the two synthetic distributions. No claim of astronomical prediction is intended.
+
+## Run locally
+
+Node 22 or later, no npm installation required.
+
+```sh
+node --test
+node server.mjs
+# Open http://localhost:8080
+```
+
+The public runner accepts only enumerated workloads and policies, 3, 4 or 6 generations, and seeds 1–999999. It accepts no pasted code. It allows one server experiment at a time and at most 40 starts per rolling hour per process. Browser mode is independent. The server limits reset on process restart.
+
+## Reproduce the experiments
+
+```sh
+node study.mjs       # Original 20 runs, overwrites results/study.json and docs/example.json
+node control.mjs     # 24 new paired trials, overwrites results/matched.csv
+python3 results/analyze.py   # Regenerate docs/pairs.json from matched.csv
+```
+
+Run on an idle machine. Seeds reproduce input data and proposal randomness. Measured timings influence selection, so a second run can follow a different lineage. The snapshot in [summary.csv](results/summary.csv) describes the original study.
+
+## Deploy
+
+For a separate installation, use a new Sprites 2 Sprite. Configure a Custom API connector for `https://api.nasa.gov/neo/rest/v1` with query parameter `api_key` and a NASA key. Scope it to the intended Sprite. Set `NEO_GATEWAY` to the gateway base URL shown inside that Sprite's dashboard. The checked-in deployment defaults identify this lab and are specific to it.
+
+The manual **Deploy Multiverse** workflow uses a scoped, expiring `SPRITES_TOKEN` Actions secret. It checks the branch, runs the tests, installs the service, checks the deployed revision, and runs a real benchmark. New Sprites start private. The organization owner separately controls [HTTP visibility](https://docs.fly.io/sprites/concepts/services). Keep deployment credentials out of browser assets and the running service. See [the Fly quickstart](https://docs.fly.io/sprites/quickstart) and [connector guide](https://docs.fly.io/sprites/sprites-2/connectors).
+

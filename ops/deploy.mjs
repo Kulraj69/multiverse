@@ -33,7 +33,7 @@ const privateCheck=await call(base+'/exec','POST',{argv:['/bin/bash','-lc','curl
 console.log('Loopback status',privateCheck.stdout?.slice(-300))
 if(privateCheck.exit_status!==0)throw Error('Service did not start')
 if(JSON.parse(privateCheck.stdout).release!==rev)throw Error('Unexpected release')
-const headers=update.url_settings?.auth==='public'?{}:{Authorization:'Bearer '+token}
+const headers={}
 if(new URL(uri).protocol!=='https:'||!new URL(uri).hostname.endsWith('.sprites.app'))throw Error('Unexpected origin')
 for(let attempt=0;attempt<10;attempt++){
   await wait(2500)
