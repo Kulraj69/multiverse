@@ -1,4 +1,4 @@
-import {names,pick,source,experiment,reference} from './engine.mjs'
+import {names,pick,source,experiment,reference} from './engine.mjs?v=3'
 const $=id=>document.getElementById(id), colors=['#76c6ff','#cd9cff','#54dfc7','#ffb063']
 const kinds={clusters:'Clustered',uniform:'Uniform',asteroids:'NASA profiles'}
 let rows=[],final=null,selected=null,running=false,stage='',log=[],tab='rank',report=null,opts,place='',status=null
@@ -108,7 +108,7 @@ function update(e){
   display()
 }
 async function inBrowser(config){
-  const workers=names.map(()=>new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'}))
+  const workers=names.map(()=>new Worker(new URL('./worker.mjs?v=3',import.meta.url),{type:'module'}))
   try{return await experiment(config,job=>new Promise((resolve,reject)=>{
     const w=workers[job.agent]
     w.onmessage=e=>resolve(e.data);w.onerror=()=>reject(Error('Worker stopped. Reload to retry.'));w.postMessage(job)
@@ -132,7 +132,7 @@ async function remote(config){
   throw Error('Run interrupted before final validation.')
 }
 function lock(on){
-  running=on;$('start').disabled=on;$('start').querySelector('span').textContent=on?'Running…':'Run experiment'
+  running=on;$('replay').disabled=on;$('start').disabled=on;$('start').querySelector('span').textContent=on?'Running…':'Run experiment'
   document.querySelectorAll('.controls input,.controls select').forEach(el=>el.disabled=on)
 }
 $('start').onclick=async()=>{
@@ -197,4 +197,23 @@ $('study').onclick=async()=>{
       <p>Median change ${pct(interval[0])} · 95% bootstrap interval ${pct(interval[1])} to ${pct(interval[2])}</p>`
     }).join('')
   }catch{chart.textContent='See the raw timings linked below.'}
+}
+
+$('replay').onclick=async()=>{
+  if(running||!report)return
+  const oldStage=stage
+  lock(true)
+  $('start').querySelector('span').textContent='Replaying…'
+  $('compare').hidden=true
+  selected=null;rows=[];log=[];final=null;tab='log'
+  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+  for(let i=1;i<=report.opts.generations;i++){
+    stage='Replay · generation '+i+' / '+report.opts.generations
+    const group=report.archive.filter(r=>r.gen===i).sort((a,b)=>a.end-b.end)
+    for(const row of group){update({type:'candidate',row});await delay(140)}
+    await delay(380)
+  }
+  final=report.final;rows=report.archive;stage=oldStage;selected=null;tab='rank'
+  if(final)log.push('Held-out speedup '+ratio(final.ratio))
+  $('compare').hidden=false;lock(false);display()
 }
