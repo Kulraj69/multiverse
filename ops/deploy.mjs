@@ -27,7 +27,7 @@ const cwd=setup.stdout.trim().split('\n').at(-1)
 if(!/^\/[a-zA-Z0-9_./-]+$/.test(cwd))throw Error('Unexpected working directory')
 const service=await call(base+'/services/http','PUT',{endpoint:{port:8080,protocol:'http'},process:{argv:['/bin/bash','-lc','cd '+cwd+' && exec node server.mjs'],env:{MV_SPRITE:'1',NEO_GATEWAY:gateway,RELEASE:rev,MV_STATE:cwd+'/../data'}}})
 if(service?.error)throw Error('Service registration failed')
-const update=await call(base,'PUT',{url_settings:{auth:'public'}})
+const update=await call(base)
 const uri=update.url||host.url||'https://http--multiverse-lab--default--kulraj-singh.sprites.app'
 console.log('Public service',uri)
 for(let attempt=0;attempt<10;attempt++){

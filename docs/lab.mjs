@@ -1,0 +1,170 @@
+import {names,pick,source,experiment,reference} from './engine.mjs'
+const $=id=>document.getElementById(id), colors=['#76c6ff','#cd9cff','#54dfc7','#ffb063']
+const kinds={clusters:'Clustered',uniform:'Uniform',asteroids:'NASA profiles'}
+let rows=[],final=null,selected=null,running=false,stage='',log=[],tab='rank',report=null,opts,place='',status=null
+let history=[]
+try{history=JSON.parse(localStorage.getItem('multiverse-v1')||'[]')}catch{}
+const ratio=v=>v?v.toFixed(2)+'×':'—'
+const ms=v=>v?v.toFixed(2)+' ms':'—'
+const gene=g=>pick[g[0]]+' · '+g[1]+'× loop'+(g[2]?' · prune':'')+(g[3]?' · skip':'')
+const leader=()=>rows.filter(x=>x.ratio).sort((a,b)=>b.ratio-a.ratio)[0]
+const current=()=>rows.find(x=>x.id===selected)||leader()||rows[0]
+function display(){
+  const win=final||leader(),detail=current()
+  const summary=[
+    [final?'Holdout speedup':'Best search speedup',ratio(win?.ratio),final?.interval?'95% CI '+final.interval.map(ratio).join(' – '):'vs. full sort'],
+    ['Batch latency',ms(win?.ms),win?.base?'Baseline '+ms(win.base):'Awaiting measurements'],
+    ['Valid programs',rows.filter(x=>x.ratio).length+' / '+rows.length,rows.filter(x=>!x.ratio).length+' rejected by oracle'],
+    ['Generation',Math.ceil(rows.length/4)+' / '+opts.generations,'4 parallel agents']]
+  $('stats').innerHTML=summary.map(([title,value,caption],i)=>`<div><label>${title}</label><strong class="${i===0?'lime':''}">${value}</strong><p>${caption}</p></div>`).join('')
+  $('mode').textContent=stage
+  const r=detail&&final?.id===detail.id?final:detail
+  $('inspect').innerHTML='<div class="paneltop row"><h2>Program inspector</h2><span class="mono">'+(r?'G0'+r.gen+' / '+names[r.agent].toUpperCase():'WAITING')+'</span></div>'+(r?`<div class="info">
+    <div class="row"><h3 style="color:${colors[r.agent]}">${names[r.agent]}</h3><span class="tag ${r.ratio?'lime':'red'}">${r===final?'HELD OUT':r.ratio?'ELIGIBLE':'REJECTED'}</span></div>
+    <p>${!r.ratio?'Skipped dimensions changed the returned neighbors. Excluded from selection.':['Scores all vectors, then sorts them by distance.','Maintains a sorted shortlist of the eight closest vectors.','Tracks the eight closest vectors in a max-heap.'][r.g[0]]+(r.g[2]&&r.g[0]?' Stops early on distant rows.':'')}</p>
+    ${[['Operator',r.op],['Loop unrolling',r.g[1]+'×'],['Oracle checks',r.pass+' / '+r.total],['Median batch',ms(r.ms)],['Speedup',ratio(r.ratio)]].map(x=>'<div class="kv"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('')}
+    <button class="outline" id="view">Inspect source &amp; timings ↗</button></div>`:'<div class="info">Starting four isolated workers…</div>')
+  if(r)$('view').onclick=()=>inspect(r)
+  graph(detail);table()
+}
+function graph(detail){
+  const n=opts.generations,w=800,h=335
+  const x=g=>142+(g-1)*(w-224)/(n-1),y=a=>76+a*72
+  let grid='',links='',nodes=''
+  for(let g=1;g<=n;g++){
+    grid+=`<path d="M${x(g)} 41V310" stroke="#343c48" stroke-dasharray="3 6"/><text text-anchor="middle" x="${x(g)}" y="26">GEN 0${g}</text>`
+    for(let a=0;a<4;a++)grid+=`<circle cx="${x(g)}" cy="${y(a)}" r="5" fill="#242d38" class="${running&&g===Math.floor(rows.length/4)+1?'pulse':''}"/>`
+  }
+  names.forEach((s,a)=>{
+    grid+=`<circle cx="26" cy="${y(a)}" r="4" fill="${colors[a]}"/><text x="41" y="${y(a)+4}" style="fill:${colors[a]};font-size:14px">${s}</text>`
+  })
+  const focus=new Set()
+  function trace(r){if(!r||focus.has(r.id))return;focus.add(r.id);r.parents.forEach(p=>trace(rows.find(a=>a.id===p)))}
+  trace(detail)
+  for(const r of rows){
+    const cx=x(r.gen),cy=y(r.agent),color=r.ratio?colors[r.agent]:'#ff886f',sel=detail===r,champ=final?.id===r.id
+    for(const p of r.parents){
+      const parent=rows.find(a=>a.id===p)
+      if(!parent)continue
+      const a=x(parent.gen),b=y(parent.agent),mid=(a+cx)/2
+      links+=`<path d="M${a} ${b} C${mid} ${b} ${mid} ${cy} ${cx} ${cy}" fill="none" stroke="${focus.has(r.id)?'#c1fc66':color}" opacity="${focus.has(r.id)?.92:.42}" stroke-width="${focus.has(r.id)?2.5:1.6}"/>`
+    }
+    nodes+=`<g role="button" tabindex="0" aria-label="${names[r.agent]} generation ${r.gen}, ${r.ratio?ratio(r.ratio):'rejected'}" data-id="${r.id}" transform="translate(${cx} ${cy})">
+      <rect x="-31" y="-24" width="62" height="56" fill="transparent"/>
+      <circle r="${sel?22:14}" fill="${champ?'#c1fc66':color}" opacity="${sel?.15:.08}"/>
+      ${sel||champ?'<circle r="16" fill="none" stroke="'+(champ?'#c1fc66':color)+'"/>':''}
+      <circle class="core" r="10" fill="#10151a" stroke="${color}" stroke-width="1.5"/>
+      ${r.ratio?'<circle r="5.5" fill="'+(champ?'#c1fc66':color)+'"/>':'<path d="M-4-4L4 4M-4 4L4-4" stroke="'+color+'" stroke-width="2"/>'}
+      <text y="31" text-anchor="middle" style="fill:${champ?'#c1fc66':r.ratio?'#dae1eb':color};paint-order:stroke;stroke:#0b0e13;stroke-width:5">${r.ratio?ratio(r.ratio):'FAIL'}</text></g>`
+  }
+  $('graph').innerHTML=`<svg viewBox="0 0 800 335" aria-label="Program ancestry. Labels show search speedups.">${grid+links+nodes}</svg>`
+}
+function table(){
+  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab))
+  const t=(heads,body)=>'<table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>'
+  const cells=a=>a.map(v=>'<td>'+v+'</td>').join('')
+  if(tab==='rank')$('table').innerHTML=t(['Agent','Generation','Strategy','Checks','Batch time','Search speedup'],rows.slice().sort((a,b)=>b.ratio-a.ratio).map(r=>`<tr data-id="${r.id}">${cells(['<span style="color:'+colors[r.agent]+'">'+names[r.agent]+'</span>','G0'+r.gen,gene(r.g),r.pass+'/'+r.total,ms(r.ms),r.ratio?'<span class="meter"><i style="background:'+colors[r.agent]+';width:'+100*r.ratio/leader().ratio+'%"></i></span>'+ratio(r.ratio):'<span class="red">Rejected</span>'])}</tr>`).join(''))
+  if(tab==='log')$('table').innerHTML='<div class="log">'+log.slice().reverse().map(s=>'<div>'+s+'</div>').join('')+'</div>'
+  if(tab==='runs')$('table').innerHTML=history.length?t(['Saved on this device','Workload','Policy','Seed','Holdout',''],history.map((r,i)=>`<tr data-history="${i}">${cells([new Date(r.at).toLocaleString(),kinds[r.opts.kind],r.opts.method,r.opts.seed,ratio(r.final?.ratio),'Open ↗'])}</tr>`).join('')):'<div class="log">Completed runs will appear here.</div>'
+}
+function modal(title,body){$('mt').textContent=title;$('content').innerHTML=body;$('modal').showModal()}
+function inspect(r){
+  modal(names[r.agent]+' / Generation '+r.gen,`<p>${r===final?'Held-out evaluation · 12 queries × 3,072 rows':'Search evaluation · 6 queries × 2,048 rows'} · seed ${r.dataSeed}</p><h3>Generated JavaScript</h3><pre id="src"></pre><button class="outline" id="download">Download program ↓</button><h3>Paired measurements in milliseconds</h3><pre>${r.pairs.length?'Full sort    Candidate\n'+r.pairs.map(p=>p.map(v=>v.toFixed(4).padEnd(13)).join('')).join('\n'):'Validation failed before timing.'}</pre><details><summary>View baseline code</summary><pre id="baseline"></pre></details>`)
+  $('src').textContent=source(r.g);$('baseline').textContent=source(reference)
+  $('download').onclick=()=>save('nearest.mjs','export '+source(r.g))
+}
+function save(name,data){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+$('close').onclick=()=>$('modal').close()
+$('learn').onclick=()=>modal('How Agent Darwin works',`<h3>01 / The task</h3><p>Find the eight nearest rows by squared Euclidean distance, resolving ties by row ID. Clustered and uniform tests use 48 dimensions. NASA mode uses 8 scaled asteroid features as centers for synthetic points and queries. These are retrieval benchmarks, not orbit predictions.</p>
+<h3>02 / The population</h3><p>A genome specifies a selection algorithm, loop width, early exit and an optional lossy shortcut. Atlas mutates the global leader. Vega refines its own best program. Lyra can recombine two parents. Orion explores riskier changes. Lines show actual parents. Repeated genomes are possible.</p>
+<h3>03 / The oracle</h3><p>An independent reference checks IDs and ordering, including ties and nonstandard dimensions. A failed check disqualifies the candidate before timing. Passing a finite test suite is evidence, not a proof.</p>
+<h3>04 / Selection versus validation</h3><p>Node labels summarize seven paired search timings against a full sort. Only the best program advances to 21 fresh paired timings on a larger batch, with the other workers idle. The headline uses this holdout. The percentile bootstrap interval resamples paired speedups 1,500 times and describes within-run variation only.</p>
+<h3>05 / Try a control</h3><p>Keep the seed, hardware and workload fixed. Switch to Random control. Both policies get the same number of proposals, including failed ones. Compare holdouts across multiple seeds. This tests the whole search policy including initialization. It does not isolate crossover.</p>
+<h3>06 / Reading the result</h3><p>A 5× speedup means the candidate took one fifth as long in the median pair. Saved reports stay in this browser. The exported file includes raw pairs, configurations, timestamps and parent links.</p>`)
+function choose(e){
+  const el=e.target.closest('[data-id],[data-tab],[data-history]')
+  if(!el)return
+  if(el.dataset.id){selected=el.dataset.id;display();if(el.tagName==='TR')inspect(current())}
+  else if(el.dataset.tab){tab=el.dataset.tab;table()}
+  else if(!running)restore(history[Number(el.dataset.history)],'Saved run')
+}
+document.addEventListener('click',choose)
+$('graph').onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();choose(e)}}
+function describe(r){return 'G0'+r.gen+' · '+names[r.agent]+' / '+gene(r.g)+' → '+(r.ratio?ratio(r.ratio):'rejected')+' · '+r.pass+'/'+r.total}
+function restore(r,where){
+  report=r;opts=r.opts;rows=r.archive;final=r.final;stage=where+' · '+kinds[opts.kind]+' / '+opts.seed
+  log=rows.map(describe);selected=null;tab='rank'
+  if(final)log.push('Held-out speedup '+ratio(final.ratio))
+  $('export').disabled=false;display()
+}
+function update(e){
+  if(e.type==='candidate'){rows.push(e.row);log.push(describe(e.row))}
+  if(e.type==='validate'){stage='Validating finalist';log.push('Selection frozen · testing on unseen queries')}
+  if(e.type==='error')throw Error(e.message)
+  display()
+}
+async function inBrowser(config){
+  const workers=names.map(()=>new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'}))
+  try{return await experiment(config,job=>new Promise((resolve,reject)=>{
+    const w=workers[job.agent]
+    w.onmessage=e=>resolve(e.data);w.onerror=()=>reject(Error('Worker stopped. Reload to retry.'));w.postMessage(job)
+  }),update)}finally{workers.forEach(w=>w.terminate())}
+}
+async function remote(config){
+  const res=await fetch('./api/run?'+new URLSearchParams(config),{method:'POST',headers:{'X-Multiverse':'1'}})
+  if(!res.ok)throw Error(res.status===429?'Shared runner busy or at its hourly limit. Try Browser workers.':'Server unavailable. Choose Browser workers or retry.')
+  const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buf=''
+  while(true){
+    const {done,value}=await reader.read()
+    if(done)break
+    buf+=value
+    const lines=buf.split('\n');buf=lines.pop()
+    for(const s of lines.filter(Boolean)){
+      const e=JSON.parse(s);if(e.type==='done')return e.report
+      update(e)
+    }
+  }
+  throw Error('Run interrupted before final validation.')
+}
+function lock(on){
+  running=on;$('start').disabled=on;$('start').querySelector('span').textContent=on?'Running…':'Run experiment'
+  document.querySelectorAll('.controls input,.controls select').forEach(el=>el.disabled=on)
+}
+$('start').onclick=async()=>{
+  if(!$('seed').value||!$('seed').reportValidity())return
+  lock(true);$('msg').textContent='';$('export').disabled=true
+  opts={kind:$('kind').value,method:$('method').value,generations:Number($('generations').value),seed:Number($('seed').value)}
+  place=$('runtime').value==='server'?status.runtime:'Browser'
+  selected=null;final=null;rows=[];log=[];stage=place+' · Searching';tab='log';display()
+  try{
+    const r=await ($('runtime').value==='server'?remote(opts):inBrowser(opts))
+    r.at=Date.now();r.compute=place
+    history=[r,...history].slice(0,15)
+    try{localStorage.setItem('multiverse-v1',JSON.stringify(history))}catch{}
+    restore(r,place+' · Complete')
+    if(!r.final)$('msg').textContent='All programs failed the oracle. Try a different seed.'
+  }catch(err){$('msg').textContent=err.message;stage='Interrupted';display()}
+  finally{lock(false)}
+}
+$('export').onclick=()=>save('multiverse-'+opts.seed+'.json',JSON.stringify(report,null,2))
+$('runtime').onchange=()=>{
+  $('nasa').disabled=$('runtime').value!=='server'||!status?.profiles
+  if($('nasa').disabled&&$('kind').value==='asteroids')$('kind').value='clusters'
+}
+lock(true)
+try{
+  const r=await fetch('./example.json').then(r=>r.json())
+  restore(r,'M4 sample')
+}catch{$('msg').textContent='Run an experiment to start.'}
+try{
+  if(!location.hostname.endsWith('.github.io'))status=await fetch('./api/status',{signal:AbortSignal.timeout(4000)}).then(r=>r.json())
+  if(status?.runtime){
+    $('runtime').add(new Option(status.runtime+' · 4 threads','server',true,true))
+    if(status.profiles){$('nasa').textContent='NASA · asteroid vectors';$('nasa').disabled=false}
+  }
+}catch{}
+$('connector').textContent=status?.profiles?'NASA NeoWs · '+status.profiles+' profiles · '+status.source:'Browser mode available · no API key required'
+lock(false)
