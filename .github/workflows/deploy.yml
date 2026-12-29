@@ -1,0 +1,22 @@
+name: Deploy Multiverse
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: deploy-multiverse
+jobs:
+  ship:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test
+      - name: Deploy and verify Sprite
+        env:
+          SPRITES_TOKEN: ${{ secrets.SPRITES_TOKEN }}
+        run: node ops/deploy.mjs
