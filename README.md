@@ -64,3 +64,17 @@ For a separate installation, use a new Sprites 2 Sprite. Configure a Custom API 
 
 The manual **Deploy Multiverse** workflow uses a scoped, expiring `SPRITES_TOKEN` Actions secret. It checks the branch, runs the tests, installs the service, checks the deployed revision, and runs a real benchmark. New Sprites start private. The organization owner separately controls [HTTP visibility](https://docs.fly.io/sprites/concepts/services). Keep deployment credentials out of browser assets and the running service. See [the Fly quickstart](https://docs.fly.io/sprites/quickstart) and [connector guide](https://docs.fly.io/sprites/sprites-2/connectors).
 
+
+## Multiverse v2: checkpointed research fabric
+
+One seed, two isolated Fly Sprite forks, four logical researchers. The deploy script creates a named filesystem checkpoint and forks two siblings with the real Sprites API. An inherited marker proves that the child disk came from the founding checkpoint. The coordinator invokes the same bounded benchmark on two private HTTP compute services; each VM serializes its own queue. The public runner exposes no arbitrary commands or control-plane token. A root-only service grant is required before distributed mode appears.
+
+The LLM policy chooses a constrained four-integer genome after observing measured results and retrieving episodic memory. A strict parser rejects out-of-space proposals; missing or invalid model output is labeled heuristic fallback. The model cannot write executable code. The exact oracle and fresh holdout remain the scoring authority. Optional Pinecone integrated-embedding memory reads and writes the `multiverse` namespace (index field mapping `text`); disk memory is the explicit fallback. Configure Fly connectors scoped to the coordinator: OpenRouter's OpenAI-compatible API and Pinecone's index data endpoint (integrated embedding), then deploy. Actual connectivity, proposal source and memory backend are shown in the UI and JSON rather than claimed by default.
+
+### Judge's experiment
+1. Choose **2 checkpoint forks · Fly** if available; run Evolution on clustered or NASA vectors.
+2. Observe fork identity, lineage, oracle rejections and held-out paired timing.
+3. Repeat the seed using Matched control, then LLM agents if configured. Export all runs. Same proposal budget, same candidate grammar; model latency is not included in kernel speedup.
+4. Compare across seeds, not a single winning run. The published M4 ablation is a control, not evidence that VMs or LLMs outperform local search.
+
+Deployment creates no more than two additional Sprites; the worker endpoint accepts only bounded benchmark jobs. Use the scoped deployment credential; private networking setup needs a one-time org admin grant. See [Fly checkpoint fork API](https://docs.fly.io/sprites/api/2026-12-01/checkpoints/fork-a-sprite-from-a-checkpoint) and [private networking](https://docs.fly.io/sprites/sprites-2/internal-network). Model gateway and Pinecone are optional and must be verified separately.

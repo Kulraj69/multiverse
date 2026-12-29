@@ -1,5 +1,9 @@
 name: Deploy Multiverse
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["server.mjs", "agents.mjs", "distributed.mjs", "fork-worker.mjs", "ops/**", "docs/**", ".github/workflows/deploy.yml"]
 permissions:
   contents: read
 concurrency: deploy-multiverse
@@ -7,7 +11,7 @@ jobs:
   ship:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,4 +23,5 @@ jobs:
       - name: Deploy and verify Sprite
         env:
           SPRITES_TOKEN: ${{ secrets.SPRITES_TOKEN }}
+          SPRITES_ADMIN_TOKEN: ${{ github.event_name == 'workflow_dispatch' && secrets.SPRITES_ADMIN_TOKEN || '' }}
         run: node ops/deploy.mjs

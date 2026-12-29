@@ -147,9 +147,9 @@ export function propose(agent,gen,archive,seed,method){
     if(!seen.has(g.join())||attempt===31)return make(g,cross?[a.id,b.id]:[a.id],cross?'Crossover + mutation':'Mutation')
   }
 }
-export function task({agent,gen,archive,seed,kind,anchors,method,final}){
+export function task({agent,gen,archive,seed,kind,anchors,method,final,proposal}){
   const start=Date.now()
-  const item=final||propose(agent,gen,archive,seed,method)
+  const item=final||proposal||propose(agent,gen,archive,seed,method)
   const s=final?(seed^0x73afe124)>>>0:seed+gen
   const ds=data(s,kind,anchors,final?3072:2048,final?12:6)
   const result=measure(item.g,ds,s,final?21:7)

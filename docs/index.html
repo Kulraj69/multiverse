@@ -1,19 +1,20 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Multiverse — Agent Darwin</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="lab.css?v=3">
+<title>Multiverse — Agent Darwin</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="lab.css?v=4">
 </head><body>
 <header><div class="wrap row"><a href="./" class="brand"><img src="mark.svg" alt="" width="35"> Multiverse</a><span class="slash">/</span><span class="product">Agent Darwin</span>
 <nav><button id="study">Study</button><button id="learn">Field guide</button><a href="https://github.com/Kulraj69/multiverse" target="_blank" rel="noreferrer">GitHub ↗</a></nav></div></header>
 <main class="wrap">
-<div class="intro row"><div><div class="eyebrow"><i></i> Evolutionary program search</div><h1>Vector retrieval lab</h1><p>Four agents compete to find the eight nearest vectors. Only exact answers survive.</p></div>
+<div class="intro row"><div><div class="eyebrow"><i></i> Checkpointed evolutionary program search</div><h1>One problem. Many futures.</h1><p>An autonomous research population searches for better retrieval algorithms. Only exact answers survive.</p></div>
 <button id="start"><svg width="16" height="16" viewBox="0 0 16 16"><path fill="currentColor" d="M3 1.5v13L14 8z"/></svg><span>Run experiment</span></button></div>
 <div class="controls">
 <label>Workload<select id="kind"><option value="clusters">Clustered vectors</option><option value="uniform">Uniform vectors</option><option id="nasa" value="asteroids" disabled>NASA · Fly only</option></select></label>
-<label>Search policy<select id="method"><option value="evolve">Evolution</option><option value="matched">Matched control</option><option value="random">Random control</option></select></label>
+<label>Search policy<select id="method"><option value="evolve">Evolution</option><option id="llm" value="llm" disabled>LLM agents (requires connector)</option><option value="matched">Matched control</option><option value="random">Random control</option></select></label>
 <label>Generations<select id="generations"><option>3</option><option selected>4</option><option>6</option></select></label>
 <label>Seed<input type="number" value="131" min="1" max="999999" id="seed"></label>
 <label>Compute<select id="runtime"><option value="browser">Browser workers</option></select></label></div>
 <div id="msg" role="status"></div>
+<section id="fabric" class="fabric" aria-label="Execution fabric"></section>
 <section class="stats" id="stats"></section>
 <div class="board">
 <section class="panel plot"><div class="paneltop row"><h2>Population lineage</h2><div id="mode" class="mono"></div></div>
@@ -22,7 +23,7 @@
 <section class="panel side" id="inspect"></section>
 </div>
 <div id="compare"></div><section class="panel bottom"><div class="paneltop row tabs"><button data-tab="rank" class="active">Leaderboard</button><button data-tab="log">Event log</button><button data-tab="runs">History</button><button id="export">Export JSON ↓</button></div><div id="table"></div></section>
-<footer class="row"><span>Multiverse &nbsp; / &nbsp; Research build 01</span><span id="connector"></span></footer>
+<footer class="row"><span>Multiverse &nbsp; / &nbsp; Research build 02</span><span id="connector"></span></footer>
 </main>
 <dialog id="modal"><div class="row"><h2 id="mt"></h2><button id="close" aria-label="Close">✕</button></div><article id="content"></article></dialog>
-<script type="module" src="lab.mjs?v=3"></script></body></html>
+<script type="module" src="lab.mjs?v=4"></script></body></html>

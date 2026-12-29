@@ -1,4 +1,4 @@
-import {names,pick,source,experiment,reference} from './engine.mjs?v=3'
+import {names,pick,source,experiment,reference} from './engine.mjs?v=4'
 const $=id=>document.getElementById(id), colors=['#76c6ff','#cd9cff','#54dfc7','#ffb063']
 const kinds={clusters:'Clustered',uniform:'Uniform',asteroids:'NASA profiles'}
 let rows=[],final=null,selected=null,running=false,stage='',log=[],tab='rank',report=null,opts,place='',status=null
@@ -15,7 +15,7 @@ function display(){
     [final?'Holdout speedup':'Best search speedup',ratio(win?.ratio),final?.interval?'95% CI '+final.interval.map(ratio).join(' – '):'vs. full sort'],
     ['Batch latency',ms(win?.ms),win?.base?'Baseline '+ms(win.base):'Awaiting measurements'],
     ['Valid programs',rows.filter(x=>x.ratio).length+' / '+rows.length,rows.filter(x=>!x.ratio).length+' rejected by oracle'],
-    ['Generation',Math.ceil(rows.length/4)+' / '+opts.generations,'4 parallel agents']]
+    ['Generation',Math.ceil(rows.length/4)+' / '+opts.generations,opts.execution==='forks'?'2 VM slots · 4 agents':'4 parallel agents']]
   $('stats').innerHTML=summary.map(([title,value,caption],i)=>`<div><label>${title}</label><strong class="${i===0?'lime':''}">${value}</strong><p>${caption}</p></div>`).join('')
   $('mode').textContent=stage
   const r=detail&&final?.id===detail.id?final:detail
@@ -94,6 +94,7 @@ document.addEventListener('click',choose)
 $('graph').onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();choose(e)}}
 function describe(r){return 'G0'+r.gen+' · '+names[r.agent]+' / '+gene(r.g)+' → '+(r.ratio?ratio(r.ratio):'rejected')+' · '+r.pass+'/'+r.total}
 function restore(r,where){
+  fabric(r.topology, r.memory, r.archive)
   report=r;opts=r.opts;rows=r.archive;final=r.final;stage=where+' · '+kinds[opts.kind]+' / '+opts.seed+' · '+opts.method
   log=rows.map(describe);selected=null;tab='rank'
   if(final)log.push('Held-out speedup '+ratio(final.ratio))
@@ -102,7 +103,8 @@ function restore(r,where){
   $('compare').textContent=peer&&final?.ratio?'Matched history · '+r.compute+' / seed '+opts.seed+'   —   '+opts.method+' '+ratio(final.ratio)+'   vs   '+peer.opts.method+' '+ratio(peer.final.ratio)+'   ·   '+((final.ratio/peer.final.ratio-1)*100).toFixed(1)+'% change in speedup. Repeat across seeds.':''
 }
 function update(e){
-  if(e.type==='candidate'){rows.push(e.row);log.push(describe(e.row))}
+  if(e.type==='topology')fabric(e.workers,null,[])
+  if(e.type==='candidate'){rows.push(e.row);log.push(describe(e.row)+(e.row.sprite?' · '+(e.row.sprite.endsWith('-a')?'Fork A':'Fork B'):'')+(e.row.proposal==='llm'?' · LLM':e.row.proposal?' · heuristic fallback':''))}
   if(e.type==='validate'){stage='Validating finalist';log.push('Selection frozen · testing on unseen queries')}
   if(e.type==='error')throw Error(e.message)
   display()
@@ -131,6 +133,14 @@ async function remote(config){
   }
   throw Error('Run interrupted before final validation.')
 }
+function fabric(workers,memory,archive){
+  const verified=Array.isArray(workers)&&workers.length===2
+  const rows=Array.isArray(archive)?archive:[]
+  const items=[['Controller','Fly Sprite / coordinator'],['Fork A',verified?'Private VM · '+workers[0].checkpoint:'Not verified'],['Fork B',verified?'Private VM · '+workers[1].checkpoint:'Not verified'],['Proposal engine',rows.length?rows.filter(r=>r.proposal==='llm').length+' LLM / '+rows.length+' proposals':status?.llm?'Connector configured':'Heuristic'],['Episodic memory',memory==='pinecone'||memory==='connected'?'Pinecone':memory?'Local / '+memory:'Not yet measured']]
+  const el=$('fabric');el.replaceChildren()
+  for(const [title,value] of items){const card=document.createElement('div'),l=document.createElement('label'),b=document.createElement('strong');l.textContent=title;b.textContent=value;card.append(l,b);el.append(card)}
+  el.classList.toggle('verified',verified)
+}
 function lock(on){
   running=on;$('replay').disabled=on;$('start').disabled=on;$('start').querySelector('span').textContent=on?'Running…':'Run experiment'
   document.querySelectorAll('.controls input,.controls select').forEach(el=>el.disabled=on)
@@ -139,10 +149,11 @@ $('start').onclick=async()=>{
   if(!$('seed').value||!$('seed').reportValidity())return
   lock(true);$('compare').textContent='';$('msg').textContent='';$('export').disabled=true
   opts={kind:$('kind').value,method:$('method').value,generations:Number($('generations').value),seed:Number($('seed').value)}
-  place=$('runtime').value==='server'?status.runtime:'Browser'
+  opts.execution=$('runtime').value==='forks'?'forks':'threads'
+  place=$('runtime').value==='forks'?'Fly forks':$('runtime').value==='server'?status.runtime:'Browser'
   selected=null;final=null;rows=[];log=[];stage=place+' · Searching';tab='log';display()
   try{
-    const r=await ($('runtime').value==='server'?remote(opts):inBrowser(opts))
+    const r=await ($('runtime').value!=='browser'?remote(opts):inBrowser(opts))
     r.at=Date.now();r.compute=place
     history=[r,...history].slice(0,15)
     try{localStorage.setItem('multiverse-v1',JSON.stringify(history))}catch{}
@@ -153,7 +164,9 @@ $('start').onclick=async()=>{
 }
 $('export').onclick=()=>save('multiverse-'+opts.seed+'.json',JSON.stringify(report,null,2))
 $('runtime').onchange=()=>{
-  $('nasa').disabled=$('runtime').value!=='server'||!status?.profiles
+  $('nasa').disabled=$('runtime').value==='browser'||!status?.profiles
+  $('llm').disabled=$('runtime').value!=='forks'||!status?.llm
+  if($('llm').disabled&&$('method').value==='llm')$('method').value='evolve'
   if($('nasa').disabled&&$('kind').value==='asteroids')$('kind').value='clusters'
 }
 lock(true)
@@ -165,10 +178,13 @@ try{
   if(!location.hostname.endsWith('.github.io'))status=await fetch('./api/status',{signal:AbortSignal.timeout(4000)}).then(r=>r.json())
   if(status?.runtime){
     $('runtime').add(new Option(status.runtime+' · 4 threads','server',true,true))
+    if(status.workers?.length===2){$('runtime').add(new Option('2 checkpoint forks · Fly','forks',true,true));$('llm').disabled=!status.llm;fabric(status.workers,status.memory,[])}
     if(status.profiles){$('nasa').textContent='NASA · asteroid vectors';$('nasa').disabled=false}
   }
 }catch{}
 $('connector').textContent=status?.profiles?'NASA NeoWs · '+status.profiles+' profiles · '+status.source:'Browser mode available · no API key required'
+$('runtime').onchange()
+if(!status?.workers?.length)fabric(null,status?.memory,[])
 lock(false)
 
 $('study').onclick=async()=>{

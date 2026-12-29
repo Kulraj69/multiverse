@@ -3,6 +3,7 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {run} from './pool.mjs'
+import {distributed,probe,topology,memory} from './distributed.mjs'
 import {configs} from './docs/engine.mjs'
 const dir=fileURLToPath(new URL('./docs/',import.meta.url))
 const cache=process.env.MV_STATE||'.state'
@@ -37,9 +38,11 @@ async function refresh(){
 export function config(url){
   const seed=Number(url.searchParams.get('seed')),kind=url.searchParams.get('kind')
   const method=url.searchParams.get('method'),generations=Number(url.searchParams.get('generations'))
-  if(!Number.isInteger(seed)||seed<1||seed>999999||!configs.includes(kind)||!['random','evolve','matched'].includes(method)||![3,4,6].includes(generations))throw Error('Invalid configuration')
+  if(!Number.isInteger(seed)||seed<1||seed>999999||!configs.includes(kind)||!['random','evolve','matched','llm'].includes(method)||![3,4,6].includes(generations))throw Error('Invalid configuration')
   if(kind==='asteroids'&&!feed.anchors.length)throw Error('NASA unavailable')
-  return {seed,kind,method,generations,...(kind==='asteroids'?feed:{})}
+  const execution=url.searchParams.get('execution')==='forks'?'forks':'threads'
+  if(method==='llm'&&execution!=='forks')throw Error('LLM policy requires fork mode')
+  return {seed,kind,method,generations,execution,...(kind==='asteroids'?feed:{})}
 }
 let busy=false,last=0,starts=[]
 const mime={html:'text/html',css:'text/css',mjs:'text/javascript',json:'application/json',svg:'image/svg+xml'}
@@ -50,7 +53,7 @@ export async function serve(req,res){
     res.writeHead(status,{...header,'Content-Type':content+'; charset=utf-8'})
     res.end(s)
   }
-  if(req.method==='GET'&&url.pathname==='/api/status')return end(200,JSON.stringify({runtime:process.env.MV_SPRITE?'Fly Sprite':'Node',source:feed.source,profiles:feed.anchors.length,at:feed.at,busy,release:process.env.RELEASE}),'application/json')
+  if(req.method==='GET'&&url.pathname==='/api/status')return end(200,JSON.stringify({runtime:process.env.MV_SPRITE?'Fly Sprite':'Node',source:feed.source,profiles:feed.anchors.length,at:feed.at,busy,release:process.env.RELEASE,workers:topology(),llm:!!process.env.LLM_GATEWAY,memory:memory.state}),'application/json')
   if(req.method==='POST'&&url.pathname==='/api/run'){
     if(req.headers['x-multiverse']!=='1')return end(403,'Same-origin requests only')
     let options
@@ -62,9 +65,9 @@ export async function serve(req,res){
     const emit=e=>res.write(JSON.stringify(e)+'\n')
     try{
       emit({type:'start',options})
-      const report=await run(options,emit)
+      const report=await (options.execution==='forks'?distributed(options,emit):run(options,emit))
       emit({type:'done',report})
-    }catch{emit({type:'error',message:'Worker failed. Please retry.'})}
+    }catch{emit({type:'error',message:'Worker or connector unavailable. Try local threads.'})}
     finally{busy=false;res.end()}
     return
   }
@@ -74,7 +77,7 @@ export async function serve(req,res){
   try{return end(200,await readFile(join(dir,path)),type)}catch{return end(404,'Not found')}
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
-  await refresh()
+  await refresh();await memory.load();await probe()
   createServer((req,res)=>serve(req,res).catch(()=>res.destroy())).listen(Number(process.env.PORT||8080),'0.0.0.0')
   setInterval(refresh,6*3600000).unref()
 }
