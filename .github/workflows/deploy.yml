@@ -22,6 +22,13 @@ jobs:
       - run: node --test
       - name: Deploy and verify Sprite
         env:
+          MV_BENCHMARK: "1"
           SPRITES_TOKEN: ${{ secrets.SPRITES_TOKEN }}
-          SPRITES_ADMIN_TOKEN: ${{ github.event_name == 'workflow_dispatch' && secrets.SPRITES_ADMIN_TOKEN || '' }}
         run: node ops/deploy.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fly-benchmark
+          path: fly-benchmark.json
+          if-no-files-found: ignore
+          retention-days: 14

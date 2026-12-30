@@ -1,0 +1,29 @@
+import {writeFile} from 'node:fs/promises'
+import {setTimeout as delay} from 'node:timers/promises'
+import {median} from '../docs/engine.mjs'
+export async function benchmark(uri,release,distributed){
+  const rows=[]
+  const health=await fetch(new URL('/api/status',uri),{signal:AbortSignal.timeout(15000)}).then(r=>r.json())
+  const executions=distributed?['forks','threads']:['threads']
+  for(const [i,seed] of [131,271].entries()){
+    for(const execution of executions){
+      for(const method of i%2?['matched','evolve']:['evolve','matched']){
+        await delay(4200)
+        const params=new URLSearchParams({kind:i?'uniform':'clusters',seed,generations:3,method,execution})
+        const start=Date.now()
+        const res=await fetch(new URL('/api/run?'+params,uri),{method:'POST',headers:{'x-multiverse':'1'},signal:AbortSignal.timeout(90000)})
+        if(!res.ok)throw Error('Benchmark HTTP '+res.status)
+        const events=(await res.text()).trim().split('\n').map(JSON.parse)
+        const report=events.find(e=>e.type==='done')?.report
+        if(!report?.final?.ratio||report.archive.length!==12)throw Error('Benchmark missing finalist')
+        if(execution==='forks'&&new Set(report.archive.map(r=>r.sprite)).size!==2)throw Error('Missing remote worker')
+        const entry={seed,kind:report.opts.kind,execution,method,wallMs:Date.now()-start,speedup:report.final.ratio,interval:report.final.interval,correct:report.archive.filter(r=>r.ratio).length,distinct:new Set(report.archive.map(r=>r.g.join())).size,sprites:[...new Set(report.archive.map(r=>r.sprite).filter(Boolean))],report}
+        rows.push(entry)
+        console.log('BENCHMARK',JSON.stringify({...entry,report:undefined}))
+      }
+    }
+  }
+  const result={release,at:new Date().toISOString(),health,design:'Two paired seeds; 12 proposals per run, counterbalanced policy order, independent held-out evaluation; descriptive only.',rows}
+  await writeFile('fly-benchmark.json',JSON.stringify(result,null,2))
+  console.log('BENCHMARK_COMPLETE',JSON.stringify({release,runs:rows.length,forkRuns:rows.filter(r=>r.execution==='forks').length,medianSpeedup:median(rows.map(r=>r.speedup))}))
+}

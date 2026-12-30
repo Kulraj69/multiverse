@@ -44,7 +44,7 @@ export function config(url){
   if(method==='llm'&&execution!=='forks')throw Error('LLM policy requires fork mode')
   return {seed,kind,method,generations,execution,...(kind==='asteroids'?feed:{})}
 }
-let busy=false,last=0,starts=[]
+let busy=false,last=0,starts=[],llmStarts=[]
 const mime={html:'text/html',css:'text/css',mjs:'text/javascript',json:'application/json',svg:'image/svg+xml'}
 export async function serve(req,res){
   const url=new URL(req.url,'http://local')
@@ -59,13 +59,16 @@ export async function serve(req,res){
     let options
     try{options=config(url)}catch(e){return end(400,e.message)}
     starts=starts.filter(t=>t>Date.now()-3600000)
+    llmStarts=llmStarts.filter(t=>t>Date.now()-86400000)
+    if(options.method==='llm'&&(!process.env.LLM_GATEWAY||llmStarts.length>=2||options.generations!==3))return end(429,'Free model budget: two 3-generation LLM runs per day.')
     if(busy||Date.now()-last<4000||starts.length>=40)return end(429,'Server busy or hourly budget reached. Try browser mode.')
-    busy=true;last=Date.now();starts.push(last)
+    busy=true;last=Date.now();starts.push(last);if(options.method==='llm')llmStarts.push(last)
     res.writeHead(200,{...header,'Content-Type':'application/x-ndjson','X-Accel-Buffering':'no'})
     const emit=e=>res.write(JSON.stringify(e)+'\n')
     try{
       emit({type:'start',options})
       const report=await (options.execution==='forks'?distributed(options,emit):run(options,emit))
+      if(options.execution==='threads')report.memory=await memory.remember(options.kind,report.archive).catch(()=> 'unavailable')
       emit({type:'done',report})
     }catch{emit({type:'error',message:'Worker or connector unavailable. Try local threads.'})}
     finally{busy=false;res.end()}

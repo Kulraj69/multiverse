@@ -118,7 +118,7 @@ async function inBrowser(config){
 }
 async function remote(config){
   const res=await fetch('./api/run?'+new URLSearchParams(config),{method:'POST',headers:{'X-Multiverse':'1'}})
-  if(!res.ok)throw Error(res.status===429?'Shared runner busy or at its hourly limit. Try Browser workers.':'Server unavailable. Choose Browser workers or retry.')
+  if(!res.ok)throw Error(res.status===429?await res.text():'Server unavailable. Choose Browser workers or retry.')
   const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
   let buf=''
   while(true){
@@ -150,6 +150,7 @@ $('start').onclick=async()=>{
   lock(true);$('compare').textContent='';$('msg').textContent='';$('export').disabled=true
   opts={kind:$('kind').value,method:$('method').value,generations:Number($('generations').value),seed:Number($('seed').value)}
   opts.execution=$('runtime').value==='forks'?'forks':'threads'
+  if(opts.method==='llm'){opts.generations=3;$('generations').value='3'}
   place=$('runtime').value==='forks'?'Fly forks':$('runtime').value==='server'?status.runtime:'Browser'
   selected=null;final=null;rows=[];log=[];stage=place+' · Searching';tab='log';display()
   try{
