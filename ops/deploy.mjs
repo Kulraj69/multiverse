@@ -95,7 +95,9 @@ for(let attempt=0;attempt<10;attempt++){
     const kind=health.profiles?'asteroids':'clusters'
     const response=await fetch(new URL('/api/run?seed=131&kind='+kind+'&generations=4&method=evolve'+(forksReady?'&execution=forks':''),uri),{method:'POST',redirect:'error',headers:{...headers,'x-multiverse':'1'}})
     if(response.status===429)continue
-    const result=JSON.parse((await response.text()).trim().split('\n').at(-1)).report
+    const events=(await response.text()).trim().split('\n').map(JSON.parse)
+    const result=events.find(e=>e.type==='done')?.report
+    if(!result)throw Error('Smoke test failed: '+(events.find(e=>e.type==='error')?.message||'missing done event'))
     if(!result.final?.ratio||result.archive.length!==16)throw Error('No valid winner')
     if(forksReady&&new Set(result.archive.map(r=>r.sprite)).size!==2)throw Error('Distributed proof failed')
     console.log('Verified',kind,result.archive.length,'programs',result.final.ratio,'speedup',result.final.interval)

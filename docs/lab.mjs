@@ -22,7 +22,7 @@ function display(){
   $('inspect').innerHTML='<div class="paneltop row"><h2>Program inspector</h2><span class="mono">'+(r?'G0'+r.gen+' / '+names[r.agent].toUpperCase():'WAITING')+'</span></div>'+(r?`<div class="info">
     <div class="row"><h3 style="color:${colors[r.agent]}">${names[r.agent]}</h3><span class="tag ${r.ratio?'lime':'red'}">${r===final?'HELD OUT':r.ratio?'ELIGIBLE':'REJECTED'}</span></div>
     <p>${!r.ratio?'Skipped dimensions changed the returned neighbors. Excluded from selection.':['Scores all vectors, then sorts them by distance.','Maintains a sorted shortlist of the eight closest vectors.','Tracks the eight closest vectors in a max-heap.'][r.g[0]]+(r.g[2]&&r.g[0]?' Stops early on distant rows.':'')}</p>
-    ${[['Operator',r.op],['Loop unrolling',r.g[1]+'×'],['Oracle checks',r.pass+' / '+r.total],['Median batch',ms(r.ms)],['Speedup',ratio(r.ratio)]].map(x=>'<div class="kv"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('')}
+    ${[['Operator',r.op],['Execution',r.sprite?r.sprite.endsWith('-a')?'Fly fork A':'Fly fork B':'Worker thread'],['Loop unrolling',r.g[1]+'×'],['Oracle checks',r.pass+' / '+r.total],['Median batch',ms(r.ms)],['Speedup',ratio(r.ratio)]].map(x=>'<div class="kv"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('')}
     <button class="outline" id="view">Inspect source &amp; timings ↗</button></div>`:'<div class="info">Starting four isolated workers…</div>')
   if(r)$('view').onclick=()=>inspect(r)
   graph(detail);table()
@@ -104,7 +104,7 @@ function restore(r,where){
 }
 function update(e){
   if(e.type==='topology')fabric(e.workers,null,[])
-  if(e.type==='candidate'){rows.push(e.row);log.push(describe(e.row)+(e.row.sprite?' · '+(e.row.sprite.endsWith('-a')?'Fork A':'Fork B'):'')+(e.row.proposal==='llm'?' · LLM':e.row.proposal?' · heuristic fallback':''))}
+  if(e.type==='candidate'){rows.push(e.row);log.push(describe(e.row)+(e.row.sprite?' · '+(e.row.sprite.endsWith('-a')?'Fork A':'Fork B'):'')+(e.row.proposal==='llm'?' · LLM':e.row.proposal==='memory-guided'?' · episodic recall':e.row.proposal==='heuristic-fallback'?' · heuristic fallback':''))}
   if(e.type==='validate'){stage='Validating finalist';log.push('Selection frozen · testing on unseen queries')}
   if(e.type==='error')throw Error(e.message)
   display()
@@ -136,7 +136,7 @@ async function remote(config){
 function fabric(workers,memory,archive){
   const verified=Array.isArray(workers)&&workers.length===2
   const rows=Array.isArray(archive)?archive:[]
-  const items=[['Controller','Fly Sprite / coordinator'],['Fork A',verified?'Private VM · '+workers[0].checkpoint:'Not verified'],['Fork B',verified?'Private VM · '+workers[1].checkpoint:'Not verified'],['Proposal engine',rows.length?rows.filter(r=>r.proposal==='llm').length+' LLM / '+rows.length+' proposals':status?.llm?'Connector configured':'Heuristic'],['Episodic memory',memory==='pinecone'||memory==='connected'?'Pinecone':memory?'Local / '+memory:'Not yet measured']]
+  const items=[['Controller','Fly Sprite / coordinator'],['Fork A',verified?'Private VM · '+workers[0].checkpoint:'Not verified'],['Fork B',verified?'Private VM · '+workers[1].checkpoint:'Not verified'],['Proposal engine',rows.length?(rows.some(r=>r.proposal==='memory-guided')?rows.filter(r=>r.proposal==='memory-guided').length+' episodic recalls':rows.filter(r=>r.proposal==='llm').length+' LLM / '+rows.length+' proposals'):status?.llm?'Connector configured':'Heuristic'],['Episodic memory',memory==='pinecone'||memory==='connected'?'Pinecone':memory?'Local / '+memory:'Not yet measured']]
   const el=$('fabric');el.replaceChildren()
   for(const [title,value] of items){const card=document.createElement('div'),l=document.createElement('label'),b=document.createElement('strong');l.textContent=title;b.textContent=value;card.append(l,b);el.append(card)}
   el.classList.toggle('verified',verified)
@@ -166,6 +166,8 @@ $('start').onclick=async()=>{
 $('export').onclick=()=>save('multiverse-'+opts.seed+'.json',JSON.stringify(report,null,2))
 $('runtime').onchange=()=>{
   $('nasa').disabled=$('runtime').value==='browser'||!status?.profiles
+  $('mem').disabled=$('runtime').value!=='forks'
+  if($('mem').disabled&&$('method').value==='memory')$('method').value='evolve'
   $('llm').disabled=$('runtime').value!=='forks'||!status?.llm
   if($('llm').disabled&&$('method').value==='llm')$('method').value='evolve'
   if($('nasa').disabled&&$('kind').value==='asteroids')$('kind').value='clusters'

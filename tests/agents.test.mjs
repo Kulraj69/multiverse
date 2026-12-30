@@ -25,3 +25,14 @@ test('episodic memory persists across process instances',async()=>{
     assert.equal((await b.recall('uniform',[])).rows.length,0)
   }finally{await rm(dir,{recursive:true,force:true})}
 })
+test('memory-guided policy reuses only an unseen exact candidate and keeps founders',async()=>{
+  const {memoryGuided}=await import('../agents.mjs')
+  const job={agent:0,gen:2,seed:121,kind:'clusters',archive:[]}
+  const retrieved={source:'local',rows:[{id:'prior',g:[2,8,1,0],ratio:7},{id:'lossy',g:[1,1,0,1],ratio:99}]}
+  const row=memoryGuided(job,retrieved)
+  assert.equal(row.proposal,'memory-guided')
+  assert.equal(row.episode,'prior')
+  assert.deepEqual(row.g,[2,8,1,0])
+  assert.notEqual(memoryGuided({...job,gen:1},retrieved).proposal,'memory-guided')
+  assert.notEqual(memoryGuided({...job,archive:[{id:'1-1',g:[2,8,1,0],ratio:3,agent:1}]},retrieved).proposal,'memory-guided')
+})

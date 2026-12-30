@@ -3,7 +3,7 @@ import {mkdir,readFile,writeFile,rename} from 'node:fs/promises'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 export const validGenome=g=>Array.isArray(g)&&g.length===4&&[0,1,2].includes(g[0])&&[1,2,4,8].includes(g[1])&&[0,1].includes(g[2])&&[0,1].includes(g[3])
-const clean=r=>({id:r.id,g:r.g,ratio:r.ratio,agent:r.agent,kind:r.kind,model:r.model||null})
+const clean=r=>({id:r.id,g:r.g,ratio:r.ratio,agent:r.agent,kind:r.kind,dataSeed:r.dataSeed,model:r.model||null})
 const bounded=async(url,body,headers={})=>{
   const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
   if(!res.ok)throw Error('Provider HTTP '+res.status)
@@ -13,8 +13,8 @@ const describe=(kind,g)=>kind+' '+['sort','insertion shortlist','max heap'][g[0]
 export class Memory {
   constructor(dir,host=process.env.PINECONE_GATEWAY){this.dir=dir;this.host=host?.replace(/\/$/,'');this.rows=[];this.state=host?'unverified':'local'}
   async load(){try{this.rows=JSON.parse(await readFile(join(this.dir,'memory.json'),'utf8')).slice(-256)}catch{}}
-  async recall(kind,archive){
-    const local=this.rows.filter(r=>r.kind===kind).slice(-16).sort((a,b)=>(b.ratio||0)-(a.ratio||0)).slice(0,5)
+  async recall(kind,archive,seed){
+    const local=this.rows.filter(r=>r.kind===kind&&(seed===undefined||Number.isInteger(r.dataSeed)&&(r.dataSeed<seed||r.dataSeed>seed+6))).slice(-48).sort((a,b)=>(b.ratio||0)-(a.ratio||0)).slice(0,5)
     if(!this.host)return {source:'local',rows:local}
     try{
       const result=await bounded(this.host+'/records/namespaces/multiverse/search',{query:{inputs:{text:kind+' exact vector retrieval nearest neighbor compiler optimization '+archive.slice(-4).map(x=>describe(kind,x.g)).join(' ')},top_k:5},fields:['kind','genome','ratio','text']})
@@ -49,4 +49,18 @@ export async function autonomous(job,memory,{gateway=process.env.LLM_GATEWAY,mod
     const response=await bounded(gateway.replace(/\/$/,'')+'/chat/completions',{model,max_tokens:240,temperature:.3,messages:[{role:'system',content:'You are a research agent optimizing exact top-8 Euclidean retrieval. Choose one genome [algorithm,unroll,prune,skip] with algorithm 0 sort/1 insertion/2 heap, unroll 1/2/4/8, flags 0/1. Skip is lossy. Use independent correctness feedback. Output JSON only {"genome":[1,2,0,0],"parents":["1-0"]}. Parent IDs must be from current archive. Never output code.'},{role:'user',content:JSON.stringify({role:['exploit best','local refine','recombine','explore novel'][agent],kind,generation:gen,archive:archive.map(clean),retrieved:memory.rows})}]})
     return {...parseProposal(response.choices[0].message.content,archive,agent,gen),proposal:'llm',model:response.model||model,memory:memory.source}
   }catch{return fallback()}
+}
+
+// Non-LLM policy: retrieve historical successes from disjoint seeds, then allocate distinct
+// exploratory proposals across four researchers. Fixed grammar and same oracle as other policies.
+export function memoryGuided(job,retrieved){
+  const {agent,gen,archive,seed}=job
+  const base=()=>({...propose(agent,gen,archive,seed,'evolve'),proposal:'heuristic',memory:'local'})
+  if(gen===1)return base()
+  const seen=new Set(archive.map(r=>r.g.join(',')))
+  const eligible=retrieved.rows.filter(r=>validGenome(r.g)&&r.ratio>0&&r.g[3]===0&&!seen.has(r.g.join(',')))
+  const ranked=[...new Map(eligible.map(r=>[r.g.join(','),r])).values()].sort((a,b)=>b.ratio-a.ratio)
+  const prior=ranked[agent]
+  if(!prior)return base()
+  return {agent,gen,id:gen+'-'+agent,g:prior.g,parents:[],op:'Episodic recall',proposal:'memory-guided',memory:retrieved.source,episode:prior.id}
 }

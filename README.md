@@ -13,7 +13,7 @@ Four search agents generate JavaScript programs, compare their nearest-neighbor 
 3. Open the finalist. The graph shows its search score. The headline shows its fresh evaluation on a larger dataset.
 4. Keep the seed and workload. Change the policy to **Matched control** and run again. Compare the holdouts. The **Study** panel shows what happened across 24 pairs on an Apple M4.
 
-A single Fly Sprite runs the coordinator and four real Node worker threads. The standalone site runs module Web Workers. Each agent uses an explicit search policy over a bounded program grammar. No model subscription, arbitrary repository execution or VM-per-agent provisioning is involved. The branches are **program ancestry**. Host scheduling determines how much execution overlaps.
+The Fly controller can dispatch four logical agents to two checkpoint-derived, privately networked Sprite VMs, with four Node worker threads as the fallback. The standalone site runs module Web Workers. Each agent uses an explicit search policy over a bounded program grammar. The branches are **program ancestry**, not one VM per candidate. Host scheduling determines how much execution overlaps.
 
 ## Evidence
 
@@ -77,4 +77,4 @@ The LLM policy chooses a constrained four-integer genome after observing measure
 3. Repeat the seed using Matched control, then LLM agents if configured. Export all runs. Same proposal budget, same candidate grammar; model latency is not included in kernel speedup.
 4. Compare across seeds, not a single winning run. The published M4 ablation is a control, not evidence that VMs or LLMs outperform local search.
 
-Deployment creates no more than two additional Sprites; the worker endpoint accepts only bounded benchmark jobs. Use the scoped deployment credential; private networking setup needs a one-time org admin grant. See [Fly checkpoint fork API](https://docs.fly.io/sprites/api/2026-12-01/checkpoints/fork-a-sprite-from-a-checkpoint) and [private networking](https://docs.fly.io/sprites/sprites-2/internal-network). Model gateway and Pinecone are optional and must be verified separately.
+Deployment creates no more than two additional Sprites; the worker endpoint accepts only bounded benchmark jobs. Use the scoped deployment credential; private networking uses exact controller-to-worker grants configured through the dashboard. No org-admin credential is required in the workflow. See [Fly checkpoint fork API](https://docs.fly.io/sprites/api/2026-12-01/checkpoints/fork-a-sprite-from-a-checkpoint) and [private networking](https://docs.fly.io/sprites/sprites-2/internal-network). Model gateway and Pinecone are optional and must be verified separately. The default deployment uses persistent local memory and no external model. Memory-guided policy selects unseen exact genomes from other seeds after the shared founders; it is not an LLM. [Submission and demo script](SUBMISSION.md).

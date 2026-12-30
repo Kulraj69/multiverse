@@ -29,6 +29,8 @@ jobs:
         if: always()
         with:
           name: fly-benchmark
-          path: fly-benchmark.json
+          path: |
+            fly-benchmark.json
+            fly-memory-proof.json
           if-no-files-found: ignore
           retention-days: 14

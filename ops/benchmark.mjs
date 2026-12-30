@@ -23,6 +23,18 @@ export async function benchmark(uri,release,distributed){
       }
     }
   }
+  if(distributed){
+    await delay(4200)
+    const params=new URLSearchParams({kind:'clusters',seed:919,generations:3,method:'memory',execution:'forks'})
+    const result=await fetch(new URL('/api/run?'+params,uri),{method:'POST',headers:{'x-multiverse':'1'},signal:AbortSignal.timeout(90000)})
+    const events=(await result.text()).trim().split('\n').map(JSON.parse)
+    const report=events.find(e=>e.type==='done')?.report
+    if(report?.final?.ratio){
+      const recalls=report.archive.filter(r=>r.proposal==='memory-guided').length
+      console.log('MEMORY_PROOF',JSON.stringify({seed:919,recalls,backend:report.memory,heldOut:report.final.ratio}))
+      await writeFile('fly-memory-proof.json',JSON.stringify(report,null,2))
+    }
+  }
   const result={release,at:new Date().toISOString(),health,design:'Two paired seeds; 12 proposals per run, counterbalanced policy order, independent held-out evaluation; descriptive only.',rows}
   await writeFile('fly-benchmark.json',JSON.stringify(result,null,2))
   console.log('BENCHMARK_COMPLETE',JSON.stringify({release,runs:rows.length,forkRuns:rows.filter(r=>r.execution==='forks').length,medianSpeedup:median(rows.map(r=>r.speedup))}))

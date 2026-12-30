@@ -38,10 +38,10 @@ async function refresh(){
 export function config(url){
   const seed=Number(url.searchParams.get('seed')),kind=url.searchParams.get('kind')
   const method=url.searchParams.get('method'),generations=Number(url.searchParams.get('generations'))
-  if(!Number.isInteger(seed)||seed<1||seed>999999||!configs.includes(kind)||!['random','evolve','matched','llm'].includes(method)||![3,4,6].includes(generations))throw Error('Invalid configuration')
+  if(!Number.isInteger(seed)||seed<1||seed>999999||!configs.includes(kind)||!['random','evolve','matched','llm','memory'].includes(method)||![3,4,6].includes(generations))throw Error('Invalid configuration')
   if(kind==='asteroids'&&!feed.anchors.length)throw Error('NASA unavailable')
   const execution=url.searchParams.get('execution')==='forks'?'forks':'threads'
-  if(method==='llm'&&execution!=='forks')throw Error('LLM policy requires fork mode')
+  if(['llm','memory'].includes(method)&&execution!=='forks')throw Error('Adaptive policies require fork mode')
   return {seed,kind,method,generations,execution,...(kind==='asteroids'?feed:{})}
 }
 let busy=false,last=0,starts=[],llmStarts=[]
@@ -70,7 +70,7 @@ export async function serve(req,res){
       const report=await (options.execution==='forks'?distributed(options,emit):run(options,emit))
       if(options.execution==='threads')report.memory=await memory.remember(options.kind,report.archive).catch(()=> 'unavailable')
       emit({type:'done',report})
-    }catch{emit({type:'error',message:'Worker or connector unavailable. Try local threads.'})}
+    }catch(e){console.warn('Experiment failed',e.message);emit({type:'error',message:'Worker or connector unavailable. Try local threads.'})}
     finally{busy=false;res.end()}
     return
   }

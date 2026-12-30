@@ -1,6 +1,5 @@
 import {experiment} from './docs/engine.mjs'
-import {autonomous,Memory} from './agents.mjs'
-import {run} from './pool.mjs'
+import {autonomous,Memory,memoryGuided} from './agents.mjs'
 import {randomUUID} from 'node:crypto'
 const workers=['multiverse-fork-a','multiverse-fork-b']
 const urls=workers.map(n=>'http://compute--'+n+'.sprite.internal')
@@ -28,12 +27,12 @@ export async function distributed(opts,emit=()=>{}){
   const dispatch=async job=>{
     // Two isolated VM slots. Each handles two agents per generation, sequentially.
     const index=job.agent%2
-    if(opts.method==='llm'&&!job.final){
-      if(cachedGen!==job.gen){cachedGen=job.gen;recall=memory.recall(job.kind,job.archive)}
-      job={...job,proposal:await autonomous(job,await recall)}
+    if(['llm','memory'].includes(opts.method)&&!job.final){
+      if(cachedGen!==job.gen){cachedGen=job.gen;recall=memory.recall(job.kind,job.archive,job.seed)}
+      job={...job,proposal:opts.method==='llm'?await autonomous(job,await recall):memoryGuided(job,await recall)}
     }
-    const res=await fetch(urls[index]+'/evaluate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...job,runId:id}),signal:AbortSignal.timeout(45000)})
-    if(!res.ok)throw Error('Remote evaluation failed')
+    const res=await fetch(urls[index]+'/evaluate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({archive:[],...job,runId:id}),signal:AbortSignal.timeout(45000)})
+    if(!res.ok)throw Error('Remote evaluation HTTP '+res.status+' / '+workers[index])
     const row=await res.json()
     if(row.sprite!==workers[index]||row.release!==release)throw Error('Unexpected worker')
     return row
