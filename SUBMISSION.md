@@ -8,7 +8,7 @@ Most agent demos measure the model's narrative. Multiverse measures its artifact
 
 ## Links
 - Source: https://github.com/Kulraj69/multiverse
-- Live research lab: https://http--multiverse-lab--default--kulraj-singh.sprites.app/
+- Live research lab: https://multiverse-lab-car5d.sprites.app/
 - Browser-only fallback: https://kulraj69.github.io/multiverse/
 - Original controlled study: https://github.com/Kulraj69/multiverse/blob/main/RESEARCH.md
 - Deployment evidence: https://github.com/Kulraj69/multiverse/actions
@@ -19,6 +19,9 @@ Most agent demos measure the model's narrative. Multiverse measures its artifact
 3. **30–45 s:** click an incorrect candidate, show its failed oracle checks, then inspect the finalist's generated program, raw latency pairs and independent holdout.
 4. **45–60 s:** choose a new seed and Memory-guided policy; inspect an episodic recall if one is actually emitted. Export the JSON containing all results.
 5. **60–75 s:** show the paired baseline study and Actions results. State the limits: bounded program grammar, microbenchmark, no proof of a universal speedup or superiority.
+
+## Verified evidence (31 December 2026 IST)
+The live release executed both real fork VMs and returned 32.45× held-out kernel speedup on the NASA-anchored workload (compared with full sorting). Eight exploratory paired cloud runs and two actual memory recalls are documented in [the evidence report](results/fly-benchmark-summary.md). The small benchmark is descriptive; forked execution was slower end-to-end than threads.
 
 ## Technical contribution
 - Actual Sprite checkpoint and fork API, verified by inherited filesystem marker and per-worker identity.
@@ -32,7 +35,7 @@ Most agent demos measure the model's narrative. Multiverse measures its artifact
 I built Multiverse for @flydotio Hack-mas: an evolutionary agent that explores alternative programs across actual checkpoint-derived Sprite VMs. Rather than trust a model's answer, it tests correctness, measures latency, records ancestry, and exports the surviving kernel. The lab shows what failed, too.
 
 Code: https://github.com/Kulraj69/multiverse
-Demo: https://http--multiverse-lab--default--kulraj-singh.sprites.app/
+Demo: https://multiverse-lab-car5d.sprites.app/
 
 ## Before submitting
 - Check both worker identities on /api/status and run a live experiment.

@@ -1,0 +1,167 @@
+{
+  "release": "834bdbeea5b6",
+  "source": "https://github.com/Kulraj69/multiverse/actions/runs/52837915202",
+  "timestamp": "2026-12-30T20:54:53Z",
+  "design": "Two paired workloads and seeds; 12 candidates per run; equal budgets; 21 held-out paired timings; order counterbalanced by seed. Descriptive only.",
+  "nasaSmoke": {
+    "programs": 16,
+    "speedup": 32.44740330381784,
+    "interval": [
+      32.148909417155174,
+      32.895145016814155
+    ],
+    "profiles": 20
+  },
+  "forks": [
+    {
+      "name": "multiverse-fork-a",
+      "checkpoint": "darwin-founding-v2",
+      "verified": true
+    },
+    {
+      "name": "multiverse-fork-b",
+      "checkpoint": "darwin-founding-v2",
+      "verified": true
+    }
+  ],
+  "rows": [
+    {
+      "seed": 131,
+      "kind": "clusters",
+      "execution": "forks",
+      "method": "evolve",
+      "wallMs": 1143,
+      "speedup": 19.975222290421822,
+      "interval": [
+        19.766362130581534,
+        20.17569362885139
+      ],
+      "correct": 11,
+      "distinct": 12,
+      "sprites": [
+        "multiverse-fork-a",
+        "multiverse-fork-b"
+      ]
+    },
+    {
+      "seed": 131,
+      "kind": "clusters",
+      "execution": "forks",
+      "method": "matched",
+      "wallMs": 1197,
+      "speedup": 16.972137830713987,
+      "interval": [
+        16.58891925864845,
+        17.066774877272728
+      ],
+      "correct": 11,
+      "distinct": 12,
+      "sprites": [
+        "multiverse-fork-a",
+        "multiverse-fork-b"
+      ]
+    },
+    {
+      "seed": 131,
+      "kind": "clusters",
+      "execution": "threads",
+      "method": "evolve",
+      "wallMs": 859,
+      "speedup": 19.65958196172864,
+      "interval": [
+        19.386462977713826,
+        19.81375050582197
+      ],
+      "correct": 11,
+      "distinct": 12,
+      "sprites": []
+    },
+    {
+      "seed": 131,
+      "kind": "clusters",
+      "execution": "threads",
+      "method": "matched",
+      "wallMs": 872,
+      "speedup": 19.33155194307586,
+      "interval": [
+        19.258295399065748,
+        19.72270820764613
+      ],
+      "correct": 11,
+      "distinct": 12,
+      "sprites": []
+    },
+    {
+      "seed": 271,
+      "kind": "uniform",
+      "execution": "forks",
+      "method": "matched",
+      "wallMs": 1249,
+      "speedup": 5.393823553662958,
+      "interval": [
+        5.335206876724974,
+        5.49255256889168
+      ],
+      "correct": 11,
+      "distinct": 9,
+      "sprites": [
+        "multiverse-fork-a",
+        "multiverse-fork-b"
+      ]
+    },
+    {
+      "seed": 271,
+      "kind": "uniform",
+      "execution": "forks",
+      "method": "evolve",
+      "wallMs": 1210,
+      "speedup": 6.247195647882566,
+      "interval": [
+        6.133356046418657,
+        6.309650319796248
+      ],
+      "correct": 10,
+      "distinct": 12,
+      "sprites": [
+        "multiverse-fork-a",
+        "multiverse-fork-b"
+      ]
+    },
+    {
+      "seed": 271,
+      "kind": "uniform",
+      "execution": "threads",
+      "method": "matched",
+      "wallMs": 1066,
+      "speedup": 5.406428877863835,
+      "interval": [
+        5.300089183048967,
+        5.508705023973185
+      ],
+      "correct": 11,
+      "distinct": 9,
+      "sprites": []
+    },
+    {
+      "seed": 271,
+      "kind": "uniform",
+      "execution": "threads",
+      "method": "evolve",
+      "wallMs": 883,
+      "speedup": 5.7900883081210495,
+      "interval": [
+        5.496448808737654,
+        5.892477477703164
+      ],
+      "correct": 9,
+      "distinct": 11,
+      "sprites": []
+    }
+  ],
+  "memory": {
+    "seed": 919,
+    "recalls": 2,
+    "backend": "local",
+    "heldOut": 20.580523740535636
+  }
+}

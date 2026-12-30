@@ -2,7 +2,7 @@
 
 **Can an evolutionary search agent design a faster vector retrieval kernel without changing the answer?**
 
-[Run on Fly Sprites](https://http--multiverse-lab--default--kulraj-singh.sprites.app/) · [Browser-only lab](https://kulraj69.github.io/multiverse/) · [Research notes](RESEARCH.md) · [Raw paired results](results/matched.csv)
+[Run on Fly Sprites](https://multiverse-lab-car5d.sprites.app/) · [Browser-only lab](https://kulraj69.github.io/multiverse/) · [Research notes](RESEARCH.md) · [Raw paired results](results/matched.csv)
 
 Four search agents generate JavaScript programs, compare their nearest-neighbor results with an independent reference and time the survivors. Select any node to inspect its lineage, source and raw timing pairs. Download a program as an ES module or export the whole experiment. The lab remembers the last 15 runs on this device.
 
@@ -16,6 +16,8 @@ Four search agents generate JavaScript programs, compare their nearest-neighbor 
 The Fly controller can dispatch four logical agents to two checkpoint-derived, privately networked Sprite VMs, with four Node worker threads as the fallback. The standalone site runs module Web Workers. Each agent uses an explicit search policy over a bounded program grammar. The branches are **program ancestry**, not one VM per candidate. Host scheduling determines how much execution overlaps.
 
 ## Evidence
+
+**Verified Fly release:** two real fork VMs, eight paired cloud benchmark runs, and a separate memory-guided run with two recalled genomes. [Cloud benchmark results and evidence](results/fly-benchmark-summary.md).
 
 | M4 workload | Median evolution speedup vs full sort | Matched random speedup | Evolution wins |
 | --- | ---: | ---: | ---: |
