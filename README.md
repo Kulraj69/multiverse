@@ -1,6 +1,12 @@
 # Multiverse · Agent Darwin
 
-**Can an evolutionary search agent design a faster vector retrieval kernel without changing the answer?**
+**Should your offline review app replace its nearest-neighbor search?**
+
+Multiverse races small JavaScript programs, checks that they return the same eight matches in order and recommends whether to keep an optimized shortlist. Try 1,797 real handwritten digits or tune a private numeric CSV in a browser worker.
+
+[Use case, data provenance and controlled study](USE_CASE.md) · [Raw digit trials](results/pruned.json)
+
+On an Apple M4, evolution measured 11.99× against full sorting and 1.006× against a pruned shortlist across six seeds. The stronger comparison led to five recommendations to keep the shortlist. These are kernel timings. User time savings remain unmeasured.
 
 [Run on Fly Sprites](https://multiverse-lab-car5d.sprites.app/) · [Browser-only lab](https://kulraj69.github.io/multiverse/) · [Research notes](RESEARCH.md) · [Raw paired results](results/matched.csv)
 
@@ -8,9 +14,9 @@ Four search agents generate JavaScript programs, compare their nearest-neighbor 
 
 ## A one-minute experiment
 
-1. On Fly, choose **NASA · asteroid vectors**, **Evolution**, four generations and seed **609**. Click **Run experiment**. The initial M4 sample is a saved run until you do this.
+1. On Fly, choose **UCI · handwritten digits**, **Evolution**, three generations and seed **131**. Click **Run experiment**. The initial M4 sample is a saved run until you do this.
 2. Select the rejected Orion founder. Skipping dimensions looks cheap but can change which vectors are nearest. Inspect the oracle failures.
-3. Open the finalist. The graph shows its search score. The headline shows its fresh evaluation on a larger dataset.
+3. Open the finalist. The graph shows its search score. The headline shows its fresh evaluation on twelve unseen queries. Compare the eight neighbors and check the recommendation against the pruned shortlist.
 4. Keep the seed and workload. Change the policy to **Matched control** and run again. Compare the holdouts. The **Study** panel shows what happened across 24 pairs on an Apple M4.
 
 The Fly controller can dispatch four logical agents to two checkpoint-derived, privately networked Sprite VMs, with four Node worker threads as the fallback. The standalone site runs module Web Workers. Each agent uses an explicit search policy over a bounded program grammar. The branches are **program ancestry**, not one VM per candidate. Host scheduling determines how much execution overlaps.
