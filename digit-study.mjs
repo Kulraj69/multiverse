@@ -1,3 +1,4 @@
+import {writeFile} from 'node:fs/promises'
 import {run} from './pool.mjs'
 import {median,compile,reference} from './docs/engine.mjs'
 import {digits,labels} from './docs/digits.mjs'
@@ -7,7 +8,9 @@ const agreement=ds.queries.filter((q,i)=>labels[fn(ds.points,q,8)[0]]===labels[d
 const trials=[]
 for(const [i,seed] of [131,271,419,557,683,809].entries()){
   for(const method of i%2?['matched','evolve']:['evolve','matched']){
-    const {final,archive}=await run({kind:'digits',generations:3,method,seed})
+    const report=await run({kind:'digits',generations:3,method,seed})
+    const {final,archive}=report
+    if(!trials.length&&process.argv.includes('--sample'))await writeFile('docs/example.json',JSON.stringify(report))
     if(final.audit.pass!==383)throw Error('Audit failed')
     trials.push({seed,method,final,candidates:archive.map(({g,ratio})=>({g,ratio}))})
   }

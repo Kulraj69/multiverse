@@ -108,7 +108,7 @@ export function measure(g,ds,seed,count=7,baseline=reference){
   for(let i=0;i<(count>=15?16:4);i++){time(fn,ds);time(ref,ds)}
   // Batch short browser timings above the privacy-reduced clock resolution.
   let loops=1
-  if(typeof self!=='undefined')while(loops<32&&Math.min(time(fn,ds,loops),time(ref,ds,loops))*loops<1)loops*=2
+  if(typeof self!=='undefined')while(loops<512&&Math.min(time(fn,ds,loops),time(ref,ds,loops))*loops<1)loops*=2
   const pairs=[],rand=random(seed)
   for(let i=0;i<count;i++){
     const first=rand()<.5
@@ -179,10 +179,10 @@ export async function experiment(opts,dispatch,emit=()=>{}){
   return {opts,archive,final}
 }
 
-export const shortlist=[1,4,0,0]
+export const shortlist=[1,4,1,0]
 export function audit(g,ds,seed,validation=ds){
   const {pass,total}=check(compile(g),seed,validation)
   const control=measure(g,ds,seed^0x3bd,21,shortlist)
   const promote=pass===total&&!g[3]&&g.join()!==shortlist.join()&&control.interval?.[0]>1.05
-  return {pass,total,control,decision:promote?'Try finalist':'Keep shortlist'}
+  return {pass,total,control,baseline:shortlist,decision:promote?'Try finalist':'Keep shortlist'}
 }

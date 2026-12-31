@@ -1,5 +1,5 @@
-import {review} from './review.mjs'
-import {names,pick,source,experiment,reference} from './engine.mjs?v=5'
+import {review} from './review.mjs?v=6'
+import {names,pick,source,experiment,reference} from './engine.mjs?v=6'
 const $=id=>document.getElementById(id), colors=['#76c6ff','#cd9cff','#54dfc7','#ffb063']
 const kinds={digits:'UCI digits',clusters:'Clustered',uniform:'Uniform',asteroids:'NASA profiles'}
 let rows=[],final=null,selected=null,running=false,stage='',log=[],tab='rank',report=null,opts,place='',status=null
@@ -78,7 +78,7 @@ function save(name,data){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
 $('close').onclick=()=>$('modal').close()
-$('learn').onclick=()=>modal('How Agent Darwin works',`<h3>01 / The task</h3><p>Find the eight nearest rows by squared Euclidean distance, resolving ties by row ID. UCI digits compares 8 × 8 handwriting samples. Labels are shown only for interpretation. The main speedup uses full sort. The review panel retests against a four-way unrolled insertion shortlist and recommends a trial only if all checks pass and the lower speedup bound exceeds 1.05×. Clustered and uniform tests use 48 dimensions. NASA mode uses 8 scaled asteroid features as centers for synthetic points and queries. These are retrieval benchmarks, not orbit predictions.</p>
+$('learn').onclick=()=>modal('How Agent Darwin works',`<h3>01 / The task</h3><p>Find the eight nearest rows by squared Euclidean distance, resolving ties by row ID. UCI digits compares 8 × 8 handwriting samples. Labels are shown only for interpretation. The main speedup uses full sort. The review panel retests against a four-way unrolled insertion shortlist with early stopping and recommends a trial only if all checks pass and the lower speedup bound exceeds 1.05×. Clustered and uniform tests use 48 dimensions. NASA mode uses 8 scaled asteroid features as centers for synthetic points and queries. These are retrieval benchmarks, not orbit predictions.</p>
 <h3>02 / The population</h3><p>A genome specifies a selection algorithm, loop width, early exit and an optional lossy shortcut. Atlas mutates the global leader. Vega refines its own best program. Lyra can recombine two parents. Orion explores riskier changes. Lines show actual parents. Repeated genomes are possible.</p>
 <h3>03 / The oracle</h3><p>An independent reference checks IDs and ordering, including ties and nonstandard dimensions. A failed check disqualifies the candidate before timing. Passing a finite test suite is evidence, not a proof.</p>
 <h3>04 / Selection versus validation</h3><p>Node labels summarize seven paired search timings against a full sort. Only the best program advances to 21 fresh paired timings on a larger batch, with the other workers idle. The headline uses this holdout. The percentile bootstrap interval resamples paired speedups 1,500 times and describes within-run variation only.</p>
@@ -111,7 +111,7 @@ function update(e){
   display()
 }
 async function inBrowser(config){
-  const workers=names.map(()=>new Worker(new URL('./worker.mjs?v=5',import.meta.url),{type:'module'}))
+  const workers=names.map(()=>new Worker(new URL('./worker.mjs?v=6',import.meta.url),{type:'module'}))
   try{return await experiment(config,job=>new Promise((resolve,reject)=>{
     const w=workers[job.agent]
     w.onmessage=e=>resolve(e.data);w.onerror=()=>reject(Error('Worker stopped. Reload to retry.'));w.postMessage(job)
@@ -175,9 +175,9 @@ $('runtime').onchange=()=>{
 }
 lock(true)
 try{
-  const r=await fetch('./example.json').then(r=>r.json())
+  const r=await fetch('./example.json?v=6').then(r=>r.json())
   restore(r,'Saved M4 sample')
-  $('msg').textContent='Charts below show a saved '+kinds[r.opts.kind]+' sample until you run an experiment.'
+  $('msg').textContent='Showing a saved '+kinds[r.opts.kind]+' sample. Run to measure your selected compute.'
 }catch{$('msg').textContent='Run an experiment to start.'}
 try{
   if(!location.hostname.endsWith('.github.io'))status=await fetch('./api/status',{signal:AbortSignal.timeout(4000)}).then(r=>r.json())

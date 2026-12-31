@@ -1,4 +1,4 @@
-import {compile,reference,source,shortlist} from './engine.mjs?v=5'
+import {compile,reference,source,shortlist} from './engine.mjs?v=6'
 import {pixels,labels,digits} from './digits.mjs'
 const $=id=>document.getElementById(id)
 const gallery=digits(0,true,1).points
@@ -25,12 +25,13 @@ function render(){
 $('next').onclick=()=>{index=index===1796?1432:index+1;render()}
 function summary(a){
   const c=a.control
-  return a.decision+' · '+a.pass+'/'+a.total+' checks · '+c.ratio.toFixed(2)+'× vs shortlist (95% interval '+c.interval.map(x=>x.toFixed(2)).join('–')+') · '+c.ms.toFixed(3)+' vs '+c.base.toFixed(3)+' ms / 12 queries'
+  if(!a.baseline)return "Earlier run · unpruned control · "+a.decision
+  return a.decision+' · '+a.pass+'/'+a.total+' checks · '+c.ratio.toFixed(2)+'× vs pruned shortlist (95% interval '+c.interval.map(x=>x.toFixed(2)).join('–')+') · '+c.ms.toFixed(3)+' vs '+c.base.toFixed(3)+' ms / 12 queries'
 }
 export function review(final){
   active=final?.audit?final:null
   index=active?.queryIds[0]??1432
-  $('verdict').textContent=active?summary(active.audit):'Run UCI digits to compare against an optimized shortlist on 365 unseen examples.'
+  $('verdict').textContent=active?summary(active.audit):'Run UCI digits to compare against a pruned shortlist and check 365 unseen examples.'
   render()
 }
 review(null)
@@ -43,7 +44,7 @@ $('file').onchange=async e=>{
   out.textContent='Testing local kernels…'
   let w
   try{
-    w=new Worker(new URL('./private.mjs',import.meta.url),{type:'module'})
+    w=new Worker(new URL('./private.mjs?v=6',import.meta.url),{type:'module'})
     const a=await new Promise((resolve,reject)=>{
       w.onmessage=e=>resolve(e.data)
       w.onerror=()=>reject(Error('Worker failed. Reload and retry.'))
