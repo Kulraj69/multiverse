@@ -22,7 +22,11 @@ Show the handwritten query, the eight real neighbors and the program that retrie
 4. **45–60 s:** compare the full-sort headline with the pruned control. Show the decision and the local CSV option.
 5. **60–75 s:** show the paired baseline study and Actions results. State the limits: bounded program grammar, microbenchmark, no proof of a universal speedup or superiority.
 
-## Verified evidence (31 December 2026 IST)
+## Verified evidence (1 January 2027 IST)
+
+The latest Fly deployment passed 15 tests and eight benchmark runs ([Actions](https://github.com/Kulraj69/multiverse/actions/runs/52983577433)). On 1 January, a new live UCI experiment (seed 131, three generations) completed on both private workers, passed 383/383 finalist checks, rejected the lossy Orion founder (6/24), and recommended keeping the pruned shortlist at 1.04× (interval 1.03–1.04×). This live result is one trial. The initial visual is a saved sample until a new run completes.
+
+For the connector requirement, show the NASA workload in Fly mode, its source label and the [historical gateway run](https://github.com/Kulraj69/multiverse/actions/runs/52595990641) that returned 20 profiles with `source: gateway`. Current profiles may be cached. UCI digit mode itself uses bundled data, and no LLM or Pinecone provider is connected.
 An earlier release executed both real fork VMs and returned 32.45× held-out kernel speedup on the NASA-anchored workload (compared with full sorting). Eight exploratory paired cloud runs and two actual memory recalls are documented in [the evidence report](results/fly-benchmark-summary.md). The small benchmark is descriptive; forked execution was slower end-to-end than threads.
 
 ## Technical contribution
@@ -41,6 +45,8 @@ Demo: https://multiverse-lab-car5d.sprites.app/
 
 ## Before submitting
 - Check both worker identities on /api/status and run a live experiment.
+- Show the NASA connector-backed workload and source label, including the historical gateway evidence if the live data is cached.
+- Share a short demo on a supported social platform and tag @flydotio, as requested by the official hackathon instructions.
 - Use verified current benchmark numbers only; don't claim LLM or Pinecone activation.
 - Record the demo from an actual live run; add the video link.
 - Submit via https://fly.io/hackmas/ before 2 January 2027, 1:30 PM IST.

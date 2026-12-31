@@ -23,7 +23,7 @@ The Fly controller can dispatch four logical agents to two checkpoint-derived, p
 
 ## Evidence
 
-**Verified Fly release:** two real fork VMs, eight paired cloud benchmark runs, and a separate memory-guided run with two recalled genomes. [Cloud benchmark results and evidence](results/fly-benchmark-summary.md).
+**Verified Fly release:** the latest code deployment (31 December, [Actions run](https://github.com/Kulraj69/multiverse/actions/runs/52983577433)) completed eight cloud runs, four on both private checkpoint forks. A 1 January live three-generation digit trial passed 383/383 checks and recommended keeping the pruned shortlist (1.04×, interval 1.03–1.04×). An earlier memory-guided run recalled two genomes; a later one recalled none. [Cloud benchmark results and evidence](results/fly-benchmark-summary.md).
 
 | M4 workload | Median evolution speedup vs full sort | Matched random speedup | Evolution wins |
 | --- | ---: | ---: | ---: |
@@ -42,7 +42,7 @@ Both strategies found much faster kernels than a full sort. The paired experimen
 | [UI](docs/lab.mjs) | Lineage, leaderboard, field guide, comparisons and exports |
 | [Deployment](ops/deploy.mjs) | Versioned tarball, Sprite registration and end-to-end smoke test |
 
-The Fly Custom API connector queries [NASA NeoWs](https://api.nasa.gov/) through the Sprites gateway. Eight numerical features from up to 20 objects become normalized centers for **synthetic** benchmark points. The app caches the centers for six hours, reports data availability and disables the workload if no usable data exists. Browser-only mode runs the two synthetic distributions. No claim of astronomical prediction is intended.
+The Fly Custom API connector queries [NASA NeoWs](https://api.nasa.gov/) through the Sprites gateway. Eight numerical features from up to 20 objects become normalized centers for **synthetic** benchmark points. The app caches the centers for six hours, reports data availability and disables the workload if no usable data exists. Browser-only mode runs real UCI handwritten digits and the two synthetic distributions. The NASA workload requires Fly and may report cached profiles. [Historical gateway smoke test](https://github.com/Kulraj69/multiverse/actions/runs/52595990641) logged `source: gateway` with 20 profiles. No claim of astronomical prediction is intended.
 
 ## Run locally
 
