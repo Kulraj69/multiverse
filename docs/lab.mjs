@@ -86,7 +86,7 @@ $('learn').onclick=()=>modal('How Agent Darwin works',`<h3>01 / The task</h3><p>
 function choose(e){
   const el=e.target.closest('[data-id],[data-tab],[data-history]')
   if(!el)return
-  if(el.dataset.id){selected=el.dataset.id;display();if(el.tagName==='TR')inspect(current())}
+  if(el.dataset.id){selected=el.dataset.id;display();if(el.tagName==='TR'){const row=current();inspect(final?.id===row.id?final:row)}}
   else if(el.dataset.tab){tab=el.dataset.tab;table()}
   else if(!running)restore(history[Number(el.dataset.history)],'Saved run')
 }
@@ -136,7 +136,7 @@ async function remote(config){
 function fabric(workers,memory,archive){
   const verified=Array.isArray(workers)&&workers.length===2
   const rows=Array.isArray(archive)?archive:[]
-  const items=[['Controller','Fly Sprite / coordinator'],['Fork A',verified?'Private VM · '+workers[0].checkpoint:'Not verified'],['Fork B',verified?'Private VM · '+workers[1].checkpoint:'Not verified'],['Proposal engine',rows.length?(rows.some(r=>r.proposal==='memory-guided')?rows.filter(r=>r.proposal==='memory-guided').length+' episodic recalls':rows.filter(r=>r.proposal==='llm').length+' LLM / '+rows.length+' proposals'):status?.llm?'Connector configured':'Heuristic'],['Episodic memory',memory==='pinecone'||memory==='connected'?'Pinecone':memory?'Local / '+memory:'Not yet measured']]
+  const items=[['Controller',status?.runtime?'Fly Sprite / coordinator':'Browser / local workers'],['Fork A',verified?'Private VM · '+workers[0].checkpoint:'Not verified'],['Fork B',verified?'Private VM · '+workers[1].checkpoint:'Not verified'],['Proposal engine',rows.length?(rows.some(r=>r.proposal==='memory-guided')?rows.filter(r=>r.proposal==='memory-guided').length+' episodic recalls':rows.filter(r=>r.proposal==='llm').length+' LLM / '+rows.length+' proposals'):status?.llm?'Connector configured':'Heuristic'],['Episodic memory',memory==='pinecone'||memory==='connected'?'Pinecone':memory?'Local / '+memory:'Not yet measured']]
   const el=$('fabric');el.replaceChildren()
   for(const [title,value] of items){const card=document.createElement('div'),l=document.createElement('label'),b=document.createElement('strong');l.textContent=title;b.textContent=value;card.append(l,b);el.append(card)}
   el.classList.toggle('verified',verified)
@@ -161,7 +161,7 @@ $('start').onclick=async()=>{
     restore(r,place+' · Complete')
     if(!r.final)$('msg').textContent='All programs failed the oracle. Try a different seed.'
   }catch(err){$('msg').textContent=err.message;stage='Interrupted';display()}
-  finally{lock(false)}
+  finally{lock(false);$('runtime').onchange()}
 }
 $('export').onclick=()=>save('multiverse-'+opts.seed+'.json',JSON.stringify(report,null,2))
 $('runtime').onchange=()=>{
@@ -189,6 +189,7 @@ $('connector').textContent=status?.profiles?'NASA NeoWs · '+status.profiles+' p
 $('runtime').onchange()
 if(!status?.workers?.length)fabric(null,status?.memory,[])
 lock(false)
+$('runtime').onchange()
 
 $('study').onclick=async()=>{
   modal('Does evolution beat random search?',`<p>Apple M4 · Node 26.3 · 24 paired trials · 768 proposed programs</p><h3>Result: 12 wins in 24 trials</h3>
@@ -219,7 +220,7 @@ $('study').onclick=async()=>{
 }
 
 $('replay').onclick=async()=>{
-  if(running||!report)return
+  if(running||!report||!report.archive?.length)return
   const oldStage=stage
   lock(true)
   $('start').querySelector('span').textContent='Replaying…'
@@ -234,5 +235,5 @@ $('replay').onclick=async()=>{
   }
   final=report.final;rows=report.archive;stage=oldStage;selected=null;tab='rank'
   if(final)log.push('Held-out speedup '+ratio(final.ratio))
-  $('compare').hidden=false;lock(false);display()
+  $('compare').hidden=false;lock(false);$('runtime').onchange();display()
 }
