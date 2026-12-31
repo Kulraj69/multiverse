@@ -19,3 +19,17 @@ dialog{color:var(--fg);background:#12161c;width:min(680px,94%);max-height:85vh;b
 .fabric{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;border:1px solid #25303b;border-radius:9px;overflow:hidden;margin:0 0 16px;background:#25303b}
 .fabric>div{padding:12px 14px;background:#11171d;min-width:0}.fabric label{display:block;text-transform:uppercase;font-size:10px;letter-spacing:.11em;color:#92a0ad;margin-bottom:6px}.fabric strong{display:block;font-size:12px;font-weight:600;overflow-wrap:anywhere;color:#b5c4d2}.fabric.verified>div:nth-child(2) strong,.fabric.verified>div:nth-child(3) strong{color:#c1fc66}
 @media(max-width:800px){.fabric{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.review{margin:16px 0;padding:18px 22px}
+.review .row{justify-content:space-between;gap:8px}
+.review p,.review small{color:var(--sub);margin:8px 0}
+.review a,.review summary,#verdict{color:var(--acid)}
+.review details{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.review summary{cursor:pointer}
+.review input{max-width:100%}
+#tiles{display:grid;grid-template-columns:1.35fr repeat(8,1fr);gap:8px;margin:14px 0}
+#tiles figure{margin:0;border:1px solid var(--line);padding:8px 2px;border-radius:9px;background:#0a0d11;text-align:center}
+#tiles figure:first-child{border-color:#759b46;color:var(--acid)}
+#tiles canvas{display:block;width:min(68%,65px);margin:0 auto 6px;image-rendering:pixelated}
+#tiles figcaption{font:11px var(--mono)}
+@media(max-width:760px){#tiles{grid-template-columns:repeat(3,1fr)}.review{padding:12px}#tiles canvas{width:42px}}

@@ -1,4 +1,4 @@
-import {task} from './engine.mjs?v=3'
+import {task} from './engine.mjs?v=5'
 if(typeof self==='undefined'){
   const {parentPort,threadId}=await import('node:worker_threads')
   parentPort.on('message',args=>parentPort.postMessage({...task(args),thread:threadId}))

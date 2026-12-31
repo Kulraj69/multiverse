@@ -1,7 +1,8 @@
+import {digits} from './digits.mjs'
 // The search space is closed. Only the choices below can reach code generation.
 export const names=['Atlas','Vega','Lyra','Orion']
 export const pick=['sort','insert','heap']
-export const configs=['uniform','clusters','asteroids']
+export const configs=['uniform','clusters','asteroids','digits']
 export function random(seed) {
   let x=seed>>>0
   return ()=>((x=Math.imul(x,1664525)+1013904223>>>0)/4294967296)
@@ -58,6 +59,7 @@ ${score}
 }
 export const compile=g=>new Function('"use strict";return '+source(g))()
 export function data(seed,kind,anchors=[],n=2048,q=6,d=kind==='asteroids'?8:48){
+  if(kind==='digits')return digits(seed,n===3072,q)
   const r=random(seed)
   const fill=(i)=>{
     if(kind==='uniform')return r()
@@ -99,18 +101,18 @@ function time(f,ds,loops=1){
   for(let i=0;i<loops;i++)for(const q of ds.queries)sink^=f(ds.points,q,ds.k)[0]
   return (performance.now()-t)/loops
 }
-export function measure(g,ds,seed,count=7){
-  const ref=compile(reference),fn=compile(g)
+export function measure(g,ds,seed,count=7,baseline=reference){
+  const ref=compile(baseline),fn=compile(g)
   const {pass,total}=check(fn,seed,ds)
   if(pass!==total)return {pass,total,ratio:null,pairs:[]}
-  for(let i=0;i<4;i++){time(fn,ds);time(ref,ds)}
+  for(let i=0;i<(count>=15?16:4);i++){time(fn,ds);time(ref,ds)}
   // Batch short browser timings above the privacy-reduced clock resolution.
   let loops=1
-  if(typeof self!=='undefined')while(loops<32&&time(fn,ds,loops)*loops<1)loops*=2
+  if(typeof self!=='undefined')while(loops<32&&Math.min(time(fn,ds,loops),time(ref,ds,loops))*loops<1)loops*=2
   const pairs=[],rand=random(seed)
   for(let i=0;i<count;i++){
     const first=rand()<.5
-    const a=time(first?fn:ref,ds,first?loops:1),b=time(first?ref:fn,ds,first?1:loops)
+    const a=time(first?fn:ref,ds,loops),b=time(first?ref:fn,ds,loops)
     if(!a||!b)throw Error('Clock resolution too low')
     pairs.push(first?[b,a]:[a,b])
   }
@@ -153,6 +155,10 @@ export function task({agent,gen,archive,seed,kind,anchors,method,final,proposal}
   const s=final?(seed^0x73afe124)>>>0:seed+gen
   const ds=data(s,kind,anchors,final?3072:2048,final?12:6)
   const result=measure(item.g,ds,s,final?21:7)
+  if(final&&kind==='digits'&&result.ratio){
+    result.audit=audit(item.g,ds,s,digits(0,true,365))
+    result.queryIds=ds.ids
+  }
   return {...item,...result,start,end:Date.now(),dataSeed:s}
 }
 export async function experiment(opts,dispatch,emit=()=>{}){
@@ -171,4 +177,12 @@ export async function experiment(opts,dispatch,emit=()=>{}){
   emit({type:'validate',id:winner.id})
   const final=await dispatch({...opts,agent:winner.agent,final:winner})
   return {opts,archive,final}
+}
+
+export const shortlist=[1,4,0,0]
+export function audit(g,ds,seed,validation=ds){
+  const {pass,total}=check(compile(g),seed,validation)
+  const control=measure(g,ds,seed^0x3bd,21,shortlist)
+  const promote=pass===total&&!g[3]&&g.join()!==shortlist.join()&&control.interval?.[0]>1.05
+  return {pass,total,control,decision:promote?'Try finalist':'Keep shortlist'}
 }
