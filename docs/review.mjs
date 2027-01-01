@@ -1,4 +1,5 @@
-import {compile,reference,source,shortlist} from './engine.mjs?v=6'
+import {compile,reference,source,recommendedGenome} from './engine.mjs?v=7'
+import {auditSummary} from './report.mjs?v=7'
 import {pixels,labels,digits} from './digits.mjs'
 const $=id=>document.getElementById(id)
 const gallery=digits(0,true,1).points
@@ -23,15 +24,20 @@ function render(){
   $('match').textContent='Known label '+labels[index]+' · '+ids.filter(i=>labels[i]===labels[index]).length+'/8 share it · '+(active?(ids.join()===expected.join()?'Finalist matches full sort':'Order mismatch'):'Full sort preview')
 }
 $('next').onclick=()=>{index=index===1796?1432:index+1;render()}
-function summary(a){
-  const c=a.control
-  if(!a.baseline)return "Earlier run · unpruned control · "+a.decision
-  return a.decision+' · '+a.pass+'/'+a.total+' checks · '+c.ratio.toFixed(2)+'× vs pruned shortlist (95% interval '+c.interval.map(x=>x.toFixed(2)).join('–')+') · '+c.ms.toFixed(3)+' vs '+c.base.toFixed(3)+' ms / 12 queries'
+function offer(button,g){
+  button.hidden=!g
+  if(!g){button.onclick=null;return}
+  button.onclick=()=>{
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob(['export '+source(g)],{type:'text/javascript'}))
+    link.download='nearest.mjs';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+  }
 }
 export function review(final){
-  active=final?.audit?final:null
-  index=active?.queryIds[0]??1432
-  $('verdict').textContent=active?summary(active.audit):'Run UCI digits to compare against a pruned shortlist and check 365 unseen examples.'
+  active=final?.audit&&final.audit.pass===final.audit.total&&!final.g[3]?final:null
+  index=final?.queryIds?.[0]??1432
+  $('verdict').textContent=auditSummary(final?.audit)
+  offer($('recommended'),recommendedGenome(final))
   render()
 }
 review(null)
@@ -39,26 +45,21 @@ $('file').onchange=async e=>{
   const input=e.target,file=input.files[0],out=$('privateResult'),download=$('module')
   download.hidden=true
   if(!file)return
-  if(file.size>8000000){out.textContent='File exceeds 8 MB.';return}
+  if(file.size>8000000){out.textContent='File exceeds 8 MB.';input.value='';return}
   input.disabled=true
   out.textContent='Testing local kernels…'
   let w
   try{
-    w=new Worker(new URL('./private.mjs?v=6',import.meta.url),{type:'module'})
+    w=new Worker(new URL('./private.mjs?v=7',import.meta.url),{type:'module'})
     const a=await new Promise((resolve,reject)=>{
-      w.onmessage=e=>resolve(e.data)
-      w.onerror=()=>reject(Error('Worker failed. Reload and retry.'))
+      const timer=setTimeout(()=>reject(Error('Local benchmark timed out. Try a smaller CSV.')),90000)
+      w.onmessage=e=>{clearTimeout(timer);resolve(e.data)}
+      w.onerror=()=>{clearTimeout(timer);reject(Error('Worker failed. Reload and retry.'))}
       w.postMessage(file)
     })
     if(a.error)throw Error(a.error)
-    out.textContent=a.rows+' gallery rows × '+a.d+' features · '+summary(a)
-    const g=a.decision==='Try finalist'?a.g:shortlist
-    download.onclick=()=>{
-      const link=document.createElement('a')
-      link.href=URL.createObjectURL(new Blob(['export '+source(g)],{type:'text/javascript'}))
-      link.download='nearest.mjs';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
-    }
-    download.hidden=false
+    out.textContent=a.rows+' gallery rows × '+a.d+' features · '+auditSummary(a)
+    offer(download,recommendedGenome({g:a.g,audit:a}))
   }catch(err){out.textContent=err.message}
   finally{w?.terminate();input.disabled=false;input.value=''}
 }

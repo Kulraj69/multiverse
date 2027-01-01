@@ -155,7 +155,7 @@ export function task({agent,gen,archive,seed,kind,anchors,method,final,proposal}
   const s=final?(seed^0x73afe124)>>>0:seed+gen
   const ds=data(s,kind,anchors,final?3072:2048,final?12:6)
   const result=measure(item.g,ds,s,final?21:7)
-  if(final&&kind==='digits'&&result.ratio){
+  if(final&&kind==='digits'){
     result.audit=audit(item.g,ds,s,digits(0,true,365))
     result.queryIds=ds.ids
   }
@@ -182,7 +182,18 @@ export async function experiment(opts,dispatch,emit=()=>{}){
 export const shortlist=[1,4,1,0]
 export function audit(g,ds,seed,validation=ds){
   const {pass,total}=check(compile(g),seed,validation)
+  const baselineCheck=check(compile(shortlist),seed,validation)
   const control=measure(g,ds,seed^0x3bd,21,shortlist)
-  const promote=pass===total&&!g[3]&&g.join()!==shortlist.join()&&control.interval?.[0]>1.05
-  return {pass,total,control,baseline:shortlist,decision:promote?'Try finalist':'Keep shortlist'}
+  const baselineOK=baselineCheck.pass===baselineCheck.total
+  const promote=baselineOK&&pass===total&&!g[3]&&g.join()!==shortlist.join()&&control.interval?.[0]>1.05
+  return {pass,total,control,baseline:shortlist,baselineCheck,decision:!baselineOK?'No recommendation':promote?'Try finalist':'Keep shortlist'}
+}
+
+// Export only a recommendation supported by the full audit and verified baseline.
+export function recommendedGenome(final){
+  const a=final?.audit
+  if(!a?.baselineCheck||a.baselineCheck.pass!==a.baselineCheck.total)return null
+  if(a.decision==='Keep shortlist')return shortlist.slice()
+  if(a.decision==='Try finalist'&&a.pass===a.total&&final.g?.[3]===0&&a.control?.interval?.[0]>1.05)return final.g.slice()
+  return null
 }

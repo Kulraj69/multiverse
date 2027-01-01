@@ -69,7 +69,7 @@ export async function serve(req,res){
       emit({type:'start',options})
       const report=await (options.execution==='forks'?distributed(options,emit):run(options,emit))
       if(options.execution==='threads')report.memory=await memory.remember(options.kind,report.archive).catch(()=> 'unavailable')
-      emit({type:'done',report})
+      emit({type:'done',report:{...report,release:process.env.RELEASE||'local'}})
     }catch(e){console.warn('Experiment failed',e.message);emit({type:'error',message:'Worker or connector unavailable. Try local threads.'})}
     finally{busy=false;res.end()}
     return

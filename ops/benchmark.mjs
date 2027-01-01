@@ -17,7 +17,8 @@ export async function benchmark(uri,release,distributed){
         const report=events.find(e=>e.type==='done')?.report
         if(!report?.final?.ratio||report.archive.length!==12)throw Error('Benchmark missing finalist')
         if(execution==='forks'&&new Set(report.archive.map(r=>r.sprite)).size!==2)throw Error('Missing remote worker')
-        if(!i&&report.final.audit?.pass!==383)throw Error('Digit audit failed')
+        if(!i&&(report.final.audit?.pass!==383||report.final.audit?.baselineCheck?.pass!==383))throw Error('Digit or baseline audit failed')
+        if(report.release!==release)throw Error('Mismatched report revision')
         const entry={shortlist:report.final.audit?.control.ratio,decision:report.final.audit?.decision,seed,kind:report.opts.kind,execution,method,wallMs:Date.now()-start,speedup:report.final.ratio,interval:report.final.interval,correct:report.archive.filter(r=>r.ratio).length,distinct:new Set(report.archive.map(r=>r.g.join())).size,sprites:[...new Set(report.archive.map(r=>r.sprite).filter(Boolean))],report}
         rows.push(entry)
         console.log('BENCHMARK',JSON.stringify({...entry,report:undefined}))

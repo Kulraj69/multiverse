@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Multiverse — Agent Darwin</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="lab.css?v=6">
+<title>Multiverse — Agent Darwin</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="lab.css?v=7">
 </head><body>
 <header><div class="wrap row"><a href="./" class="brand"><img src="mark.svg" alt="" width="35"> Multiverse</a><span class="slash">/</span><span class="product">Agent Darwin</span>
 <nav><button id="study">Study</button><button id="learn">Field guide</button><a href="https://github.com/Kulraj69/multiverse" target="_blank" rel="noreferrer">GitHub ↗</a></nav></div></header>
@@ -10,13 +10,13 @@
 <div class="controls">
 <label>Workload<select id="kind"><option value="digits">UCI · handwritten digits</option><option value="clusters">Clustered vectors</option><option value="uniform">Uniform vectors</option><option id="nasa" value="asteroids" disabled>NASA · Fly only</option></select></label>
 <label>Search policy<select id="method"><option value="evolve">Evolution</option><option id="mem" value="memory" disabled>Memory-guided (Fly forks)</option><option id="llm" value="llm" disabled>LLM agents (requires connector)</option><option value="matched">Matched control</option><option value="random">Random control</option></select></label>
-<label>Generations<select id="generations"><option>3</option><option selected>4</option><option>6</option></select></label>
+<label>Generations<select id="generations"><option selected>3</option><option>4</option><option>6</option></select></label>
 <label>Seed<input type="number" value="131" min="1" max="999999" id="seed"></label>
 <label>Compute<select id="runtime"><option value="browser">Browser workers</option></select></label></div>
 <section class="panel review">
 <div class="row"><h2>Handwriting review</h2><button class="outline" id="next">Next digit →</button></div>
 <p id="match"></p><div id="tiles"></div>
-<p id="verdict" role="status"></p>
+<p id="verdict" role="status"></p><button id="recommended" class="outline" hidden>Download recommended kernel ↓</button>
 <small>1,400 labeled examples · 64 features · <a href="https://doi.org/10.24432/C50P49">UCI / Alpaydin &amp; Kaynak</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="https://github.com/Kulraj69/multiverse/blob/main/USE_CASE.md">Method ↗</a></small>
 <details><summary>Tune on your own vectors · private browser worker</summary>
 <p>Choose a numeric CSV without headers, IDs or labels. Use 128–5,000 rows, up to 512 columns, 500,000 values and 8 MB. Reserve the last 18 rows for six tuning queries and twelve test queries. File contents stay in this tab. This separate local test uses squared Euclidean distance and a fixed seed.</p>
@@ -32,7 +32,7 @@
 <section class="panel side" id="inspect"></section>
 </div>
 <div id="compare"></div><section class="panel bottom"><div class="paneltop row tabs"><button data-tab="rank" class="active">Leaderboard</button><button data-tab="log">Event log</button><button data-tab="runs">History</button><button id="export">Export JSON ↓</button></div><div id="table"></div></section>
-<footer class="row"><span>Multiverse &nbsp; / &nbsp; Research build 03</span><span id="connector"></span></footer>
+<footer class="row"><span>Multiverse &nbsp; / &nbsp; Research build 04</span><span id="connector"></span></footer>
 </main>
 <dialog id="modal"><div class="row"><h2 id="mt"></h2><button id="close" aria-label="Close">✕</button></div><article id="content"></article></dialog>
-<script type="module" src="lab.mjs?v=6"></script></body></html>
+<script type="module" src="lab.mjs?v=7"></script></body></html>

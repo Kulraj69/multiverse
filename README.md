@@ -10,7 +10,7 @@ On an Apple M4, evolution measured 11.99× against full sorting and 1.006× agai
 
 [Run on Fly Sprites](https://multiverse-lab-car5d.sprites.app/) · [Browser-only lab](https://kulraj69.github.io/multiverse/) · [Research notes](RESEARCH.md) · [Raw paired results](results/matched.csv)
 
-Four search agents generate JavaScript programs, compare their nearest-neighbor results with an independent reference and time the survivors. Select any node to inspect its lineage, source and raw timing pairs. Download a program as an ES module or export the whole experiment. The lab remembers the last 15 runs on this device.
+Four search agents generate JavaScript programs, compare their nearest-neighbor results with an independent reference and time the survivors. Select any node to inspect its lineage, source and raw timing pairs. Inspect every program; download the held-out validated candidate or the separately recommended kernel as an ES module. Export the whole experiment, including rejected candidates, as JSON. The lab remembers the last 15 runs on this device.
 
 ## A one-minute experiment
 
@@ -31,6 +31,10 @@ The Fly controller can dispatch four logical agents to two checkpoint-derived, p
 | Uniform | 6.71× | 6.64× | 5/12 |
 
 Both strategies found much faster kernels than a full sort. The paired experiment found **no clear winner between search policies**. This is a small V8 microbenchmark. Results vary with machine load, input distribution and runtime. Read [what the comparison measures](RESEARCH.md) before quoting it.
+
+## Reliability update (1 January 2027)
+
+The digit audit now separately checks the pruned baseline against all 365 held-out queries and 18 edge probes. The recommendation download is enabled only with explicit baseline evidence. Rejected and unvalidated search candidates are inspectable, but cannot be downloaded as validated modules. Matched history comparisons require the same report schema, release, compute mode, seed, workload, generation count and dataset anchors. Saved M4 samples and executed runs have separate infrastructure labels. Worker and network timeouts recover the interface instead of leaving it locked.
 
 ## Architecture
 

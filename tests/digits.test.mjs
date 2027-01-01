@@ -31,3 +31,31 @@ test('CSV isolates queries and rejects malformed data',()=>{
  assert.equal(test.queries[0][0],116)
  assert.equal(tune(text).pass,30)
 })
+
+import {recommendedGenome} from '../docs/engine.mjs'
+import {auditSummary,matchedPeer,REPORT_SCHEMA} from '../docs/report.mjs'
+test('baseline itself is audited, rejected finalist is never exported',()=>{
+ const ds=digits(0,true,12)
+ const result=audit([1,8,0,1],ds,7)
+ assert.equal(result.control.ratio,null)
+ assert.equal(result.baselineCheck.pass,result.baselineCheck.total)
+ assert.equal(result.decision,'Keep shortlist')
+ assert.deepEqual(recommendedGenome({g:[1,8,0,1],audit:result}),shortlist)
+ assert.match(auditSummary(result),/no speed comparison/)
+ assert.equal(recommendedGenome({g:shortlist,audit:{...result,baselineCheck:{pass:0,total:30}}}),null)
+ assert.equal(recommendedGenome({g:shortlist,audit:{...result,baselineCheck:undefined}}),null)
+})
+test('only the same revision, workload and matched policy can be compared',()=>{
+ const a={schema:REPORT_SCHEMA,at:1,compute:'Fly forks',release:'abc',opts:{method:'evolve',seed:131,kind:'digits',generations:3},final:{ratio:1}}
+ const b={...a,at:2,opts:{...a.opts,method:'matched'}}
+ assert.equal(matchedPeer(a,[b]),b)
+ for(const other of [{...b,schema:6},{...b,release:'def'},{...b,compute:'Browser'},{...b,opts:{...b.opts,method:'random'}},{...b,opts:{...b.opts,anchors:[[1]]}}])assert.equal(matchedPeer(a,[other]),null)
+})
+test('recommendation export independently enforces evidence',()=>{
+ const a={baselineCheck:{pass:383,total:383},pass:383,total:383,decision:'Try finalist',control:{interval:[1.1,1.2]}}
+ const g=[1,8,1,0]
+ assert.deepEqual(recommendedGenome({audit:a,g}),g)
+ assert.equal(recommendedGenome({audit:{...a,pass:382},g}),null)
+ assert.equal(recommendedGenome({audit:{...a,control:{interval:[1.04,1.4]}},g}),null)
+ assert.equal(recommendedGenome({audit:a,g:[1,8,1,1]}),null)
+})

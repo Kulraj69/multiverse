@@ -1,8 +1,9 @@
-import {review} from './review.mjs?v=6'
-import {names,pick,source,experiment,reference} from './engine.mjs?v=6'
+import {REPORT_SCHEMA,matchedPeer} from './report.mjs?v=7'
+import {review} from './review.mjs?v=7'
+import {names,pick,source,experiment,reference,shortlist} from './engine.mjs?v=7'
 const $=id=>document.getElementById(id), colors=['#76c6ff','#cd9cff','#54dfc7','#ffb063']
 const kinds={digits:'UCI digits',clusters:'Clustered',uniform:'Uniform',asteroids:'NASA profiles'}
-let rows=[],final=null,selected=null,running=false,stage='',log=[],tab='rank',report=null,opts,place='',status=null
+let rows=[],final=null,selected=null,running=false,stage='',log=[],tab='rank',report=null,opts={generations:3,kind:'digits'},place='',status=null
 let history=[]
 try{history=JSON.parse(localStorage.getItem('multiverse-v1')||'[]')}catch{}
 const ratio=v=>v?v.toFixed(2)+'×':'—'
@@ -21,9 +22,9 @@ function display(){
   $('mode').textContent=stage
   const r=detail&&final?.id===detail.id?final:detail
   $('inspect').innerHTML='<div class="paneltop row"><h2>Program inspector</h2><span class="mono">'+(r?'G0'+r.gen+' / '+names[r.agent].toUpperCase():'WAITING')+'</span></div>'+(r?`<div class="info">
-    <div class="row"><h3 style="color:${colors[r.agent]}">${names[r.agent]}</h3><span class="tag ${r.ratio?'lime':'red'}">${r===final?'HELD OUT':r.ratio?'ELIGIBLE':'REJECTED'}</span></div>
-    <p>${!r.ratio?'Skipped dimensions changed the returned neighbors. Excluded from selection.':['Scores all vectors, then sorts them by distance.','Maintains a sorted shortlist of the eight closest vectors.','Tracks the eight closest vectors in a max-heap.'][r.g[0]]+(r.g[2]&&r.g[0]?' Stops early on distant rows.':'')}</p>
-    ${[['Operator',r.op],['Execution',r.sprite?r.sprite.endsWith('-a')?'Fly fork A':'Fly fork B':'Worker thread'],['Loop unrolling',r.g[1]+'×'],['Oracle checks',r.pass+' / '+r.total],['Median batch',ms(r.ms)],['Speedup',ratio(r.ratio)]].map(x=>'<div class="kv"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('')}
+    <div class="row"><h3 style="color:${colors[r.agent]}">${names[r.agent]}</h3><span class="tag ${r.ratio&&(!r.audit||r.audit.pass===r.audit.total)?'lime':'red'}">${!r.ratio?'REJECTED':r===final?(r.audit&&r.audit.pass!==r.audit.total?'AUDIT FAILED':'HELD OUT'):'ELIGIBLE'}</span></div>
+    <p>${!r.ratio?'Returned neighbors failed correctness checks. Excluded from selection.':['Scores all vectors, then sorts them by distance.','Maintains a sorted shortlist of the eight closest vectors.','Tracks the eight closest vectors in a max-heap.'][r.g[0]]+(r.g[2]&&r.g[0]?' Stops early on distant rows.':'')}</p>
+    ${[['Operator',r.op],['Execution',r.sprite?r.sprite.endsWith('-a')?'Fly fork A':'Fly fork B':report?.compute==='Browser'||(!report&&place==='Browser')?'Browser worker':'Worker thread'],['Loop unrolling',r.g[1]+'×'],['Oracle checks',r.pass+' / '+r.total],['Median batch',ms(r.ms)],['Speedup',ratio(r.ratio)]].map(x=>'<div class="kv"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('')}
     <button class="outline" id="view">Inspect source &amp; timings ↗</button></div>`:'<div class="info">Starting four isolated workers…</div>')
   if(r)$('view').onclick=()=>inspect(r)
   graph(detail);table()
@@ -70,9 +71,10 @@ function table(){
 }
 function modal(title,body){$('mt').textContent=title;$('content').innerHTML=body;$('modal').showModal()}
 function inspect(r){
-  modal(names[r.agent]+' / Generation '+r.gen,`<p>${opts.kind==='digits'?(r===final?'Held-out evaluation · 12 queries × 1,400 rows':'Search evaluation · 6 queries × 1,400 rows'):r===final?'Held-out evaluation · 12 queries × 3,072 rows':'Search evaluation · 6 queries × 2,048 rows'} · seed ${r.dataSeed}</p><h3>Generated JavaScript</h3><pre id="src"></pre><button class="outline" id="download">Download program ↓</button><h3>Paired measurements in milliseconds</h3><p>Batch repetitions per timing window: ${r.loops||1}. Times are normalized per batch.</p><pre>${r.pairs.length?'Full sort    Candidate\n'+r.pairs.map(p=>p.map(v=>v.toFixed(4).padEnd(13)).join('')).join('\n'):'Validation failed before timing.'}</pre><details><summary>View baseline code</summary><pre id="baseline"></pre></details>`)
+  modal(names[r.agent]+' / Generation '+r.gen,`<p>${opts.kind==='digits'?(r===final?'Held-out evaluation · 12 queries × 1,400 rows':'Search evaluation · 6 queries × 1,400 rows'):r===final?'Held-out evaluation · 12 queries × 3,072 rows':'Search evaluation · 6 queries × 2,048 rows'} · seed ${r.dataSeed}</p><h3>Generated JavaScript</h3><pre id="src"></pre>${r.ratio&&r===final&&!r.g[3]&&(!r.audit||r.audit.pass===r.audit.total)?'<button class="outline" id="download">Download validated candidate (review recommendation first) ↓</button>':'<p>Source is inspectable. Export requires a held-out candidate that passes correctness checks.</p>'}<h3>Paired measurements in milliseconds</h3><p>Batch repetitions per timing window: ${r.loops||1}. Times are normalized per batch.</p><pre>${r.pairs.length?'Full sort    Candidate\n'+r.pairs.map(p=>p.map(v=>v.toFixed(4).padEnd(13)).join('')).join('\n'):'Validation failed before timing.'}</pre>${r.audit?'<h3>Pruned shortlist comparison</h3><p>'+r.audit.decision+' · '+r.audit.pass+'/'+r.audit.total+' finalist checks</p><pre>'+(r.audit.control?.pairs?.length?'Pruned shortlist    Candidate\n'+r.audit.control.pairs.map(p=>p.map(v=>v.toFixed(4).padEnd(19)).join('')).join('\n'):'No valid timing pairs')+'</pre><details><summary>View pruned shortlist source</summary><pre id="shortlistCode"></pre></details>':''}<details><summary>View full-sort baseline code</summary><pre id="baseline"></pre></details>`)
   $('src').textContent=source(r.g);$('baseline').textContent=source(reference)
-  $('download').onclick=()=>save('nearest.mjs','export '+source(r.g))
+  if($('shortlistCode'))$('shortlistCode').textContent=source(shortlist)
+  if($('download'))$('download').onclick=()=>save('nearest-candidate.mjs','export '+source(r.g))
 }
 function save(name,data){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
@@ -81,7 +83,7 @@ $('close').onclick=()=>$('modal').close()
 $('learn').onclick=()=>modal('How Agent Darwin works',`<h3>01 / The task</h3><p>Find the eight nearest rows by squared Euclidean distance, resolving ties by row ID. UCI digits compares 8 × 8 handwriting samples. Labels are shown only for interpretation. The main speedup uses full sort. The review panel retests against a four-way unrolled insertion shortlist with early stopping and recommends a trial only if all checks pass and the lower speedup bound exceeds 1.05×. Clustered and uniform tests use 48 dimensions. NASA mode uses 8 scaled asteroid features as centers for synthetic points and queries. These are retrieval benchmarks, not orbit predictions.</p>
 <h3>02 / The population</h3><p>A genome specifies a selection algorithm, loop width, early exit and an optional lossy shortcut. Atlas mutates the global leader. Vega refines its own best program. Lyra can recombine two parents. Orion explores riskier changes. Lines show actual parents. Repeated genomes are possible.</p>
 <h3>03 / The oracle</h3><p>An independent reference checks IDs and ordering, including ties and nonstandard dimensions. A failed check disqualifies the candidate before timing. Passing a finite test suite is evidence, not a proof.</p>
-<h3>04 / Selection versus validation</h3><p>Node labels summarize seven paired search timings against a full sort. Only the best program advances to 21 fresh paired timings on a larger batch, with the other workers idle. The headline uses this holdout. The percentile bootstrap interval resamples paired speedups 1,500 times and describes within-run variation only.</p>
+<h3>04 / Selection versus validation</h3><p>Node labels summarize seven paired search timings against a full sort. Only the best program advances to 21 fresh paired timings on a larger batch, with the other workers idle. Digit candidates are also checked on all 365 held-out queries. The headline uses this holdout. The percentile bootstrap interval resamples paired speedups 1,500 times and describes within-run variation only.</p>
 <h3>05 / Try a control</h3><p>Keep the seed, hardware and workload fixed. Switch to Matched control for identical founders followed by random exact kernels. Random control draws unrestricted programs from the very first generation. Both policies get the same number of proposals, including failed ones. Compare holdouts across multiple seeds. This tests the whole search policy including initialization. It does not isolate crossover.</p>
 <h3>06 / Reading the result</h3><p>A 5× speedup means the candidate took one fifth as long in the median pair. Saved reports stay in this browser. The exported file includes raw pairs, configurations, timestamps and parent links.</p>`)
 function choose(e){
@@ -95,30 +97,31 @@ document.addEventListener('click',choose)
 $('graph').onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();choose(e)}}
 function describe(r){return 'G0'+r.gen+' · '+names[r.agent]+' / '+gene(r.g)+' → '+(r.ratio?ratio(r.ratio):'rejected')+' · '+r.pass+'/'+r.total}
 function restore(r,where){
-  fabric(r.topology, r.memory, r.archive)
-  review(r.final);report=r;opts=r.opts;rows=r.archive;final=r.final;stage=where+' · '+kinds[opts.kind]+' / '+opts.seed+' · '+opts.method
+  fabric(r.topology, r.memory, r.archive,r.compute||'Saved local sample')
+  $('msg').textContent=where.startsWith('Saved')?'Viewing saved measurements. Run to measure again.':'';review(r.final);report=r;opts=r.opts;rows=r.archive;final=r.final;stage=where+' · '+kinds[opts.kind]+' / '+opts.seed+' · '+opts.method
   log=rows.map(describe);selected=null;tab='rank'
   if(final)log.push('Held-out speedup '+ratio(final.ratio))
   $('export').disabled=false;display()
-  const peer=history.find(t=>r.at&&t.at!==r.at&&t.compute===r.compute&&t.opts.seed===opts.seed&&t.opts.kind===opts.kind&&t.opts.generations===opts.generations&&t.opts.method!==opts.method&&t.opts.at===opts.at&&t.final?.ratio)
+  const peer=matchedPeer(r,history)
   $('compare').textContent=peer&&final?.ratio?'Matched history · '+r.compute+' / seed '+opts.seed+'   —   '+opts.method+' '+ratio(final.ratio)+'   vs   '+peer.opts.method+' '+ratio(peer.final.ratio)+'   ·   '+((final.ratio/peer.final.ratio-1)*100).toFixed(1)+'% change in speedup. Repeat across seeds.':''
 }
 function update(e){
-  if(e.type==='topology')fabric(e.workers,null,[])
+  if(e.type==='topology')fabric(e.workers,null,[],place)
   if(e.type==='candidate'){rows.push(e.row);log.push(describe(e.row)+(e.row.sprite?' · '+(e.row.sprite.endsWith('-a')?'Fork A':'Fork B'):'')+(e.row.proposal==='llm'?' · LLM':e.row.proposal==='memory-guided'?' · episodic recall':e.row.proposal==='heuristic-fallback'?' · heuristic fallback':''))}
   if(e.type==='validate'){stage='Validating finalist';log.push('Selection frozen · testing on unseen queries')}
   if(e.type==='error')throw Error(e.message)
   display()
 }
 async function inBrowser(config){
-  const workers=names.map(()=>new Worker(new URL('./worker.mjs?v=6',import.meta.url),{type:'module'}))
+  const workers=names.map(()=>new Worker(new URL('./worker.mjs?v=7',import.meta.url),{type:'module'}))
   try{return await experiment(config,job=>new Promise((resolve,reject)=>{
     const w=workers[job.agent]
-    w.onmessage=e=>resolve(e.data);w.onerror=()=>reject(Error('Worker stopped. Reload to retry.'));w.postMessage(job)
+    const timer=setTimeout(()=>reject(Error('Browser worker timed out. Try fewer generations.')),30000)
+    w.onmessage=e=>{clearTimeout(timer);resolve(e.data)};w.onerror=()=>{clearTimeout(timer);reject(Error('Worker stopped. Reload to retry.'))};w.postMessage(job)
   }),update)}finally{workers.forEach(w=>w.terminate())}
 }
 async function remote(config){
-  const res=await fetch('./api/run?'+new URLSearchParams(config),{method:'POST',headers:{'X-Multiverse':'1'}})
+  const res=await fetch('./api/run?'+new URLSearchParams(config),{method:'POST',headers:{'X-Multiverse':'1'},signal:AbortSignal.timeout(180000)})
   if(!res.ok)throw Error(res.status===429?await res.text():'Server unavailable. Choose Browser workers or retry.')
   const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
   let buf=''
@@ -134,10 +137,10 @@ async function remote(config){
   }
   throw Error('Run interrupted before final validation.')
 }
-function fabric(workers,memory,archive){
+function fabric(workers,memory,archive,execution){
   const verified=Array.isArray(workers)&&workers.length===2
   const rows=Array.isArray(archive)?archive:[]
-  const items=[['Controller',status?.runtime?'Fly Sprite / coordinator':'Browser / local workers'],['Fork A',verified?'Private VM · '+workers[0].checkpoint:'Not verified'],['Fork B',verified?'Private VM · '+workers[1].checkpoint:'Not verified'],['Proposal engine',rows.length?(rows.some(r=>r.proposal==='memory-guided')?rows.filter(r=>r.proposal==='memory-guided').length+' episodic recalls':rows.filter(r=>r.proposal==='llm').length+' LLM / '+rows.length+' proposals'):status?.llm?'Connector configured':'Heuristic'],['Episodic memory',memory==='pinecone'||memory==='connected'?'Pinecone':memory?'Local / '+memory:'Not yet measured']]
+  const items=[['Controller',execution==='Fly forks'||execution==='Fly Sprite'?'Fly Sprite / coordinator':execution||'Live infrastructure'],['Fork A',verified?'Private VM · '+workers[0].checkpoint:'Not used / unverified'],['Fork B',verified?'Private VM · '+workers[1].checkpoint:'Not used / unverified'],['Proposal engine',rows.length?(rows.some(r=>r.proposal==='memory-guided')?rows.filter(r=>r.proposal==='memory-guided').length+' episodic recalls':rows.filter(r=>r.proposal==='llm').length+' LLM / '+rows.length+' proposals'):status?.llm?'Connector configured':'Heuristic'],['Episodic memory',memory==='pinecone'||memory==='connected'?'Pinecone':memory==='local'?'Local disk':memory||'Not used / unverified']]
   const el=$('fabric');el.replaceChildren()
   for(const [title,value] of items){const card=document.createElement('div'),l=document.createElement('label'),b=document.createElement('strong');l.textContent=title;b.textContent=value;card.append(l,b);el.append(card)}
   el.classList.toggle('verified',verified)
@@ -153,16 +156,17 @@ $('start').onclick=async()=>{
   opts.execution=$('runtime').value==='forks'?'forks':'threads'
   if(opts.method==='llm'){opts.generations=3;$('generations').value='3'}
   place=$('runtime').value==='forks'?'Fly forks':$('runtime').value==='server'?status.runtime:'Browser'
-  selected=null;final=null;rows=[];log=[];stage=place+' · Searching';tab='log';display()
+  selected=null;final=null;rows=[];log=[];report=null;stage=place+' · Searching';tab='log';fabric(null,null,[],place);display()
   try{
     const r=await ($('runtime').value!=='browser'?remote(opts):inBrowser(opts))
-    r.at=Date.now();r.compute=place
+    r.at=Date.now();r.compute=place;r.schema=REPORT_SCHEMA;r.release=place==='Browser'?'browser-v7':r.release||null
     history=[r,...history].slice(0,15)
     try{localStorage.setItem('multiverse-v1',JSON.stringify(history))}catch{}
     restore(r,place+' · Complete')
     if(!r.final)$('msg').textContent='All programs failed the oracle. Try a different seed.'
+    else if(!r.final.ratio)$('msg').textContent='Finalist failed held-out correctness. No validated speedup.'
   }catch(err){$('msg').textContent=err.message;stage='Interrupted';display()}
-  finally{lock(false);$('runtime').onchange()}
+  finally{lock(false);$('replay').disabled=!report?.archive?.length;$('runtime').onchange()}
 }
 $('export').onclick=()=>save('multiverse-'+opts.seed+'.json',JSON.stringify(report,null,2))
 $('runtime').onchange=()=>{
@@ -175,7 +179,7 @@ $('runtime').onchange=()=>{
 }
 lock(true)
 try{
-  const r=await fetch('./example.json?v=6').then(r=>r.json())
+  const r=await fetch('./example.json?v=7').then(r=>r.json())
   restore(r,'Saved M4 sample')
   $('msg').textContent='Showing a saved '+kinds[r.opts.kind]+' sample. Run to measure your selected compute.'
 }catch{$('msg').textContent='Run an experiment to start.'}
@@ -183,18 +187,18 @@ try{
   if(!location.hostname.endsWith('.github.io'))status=await fetch('./api/status',{signal:AbortSignal.timeout(4000)}).then(r=>r.json())
   if(status?.runtime){
     $('runtime').add(new Option(status.runtime+' · 4 threads','server',true,true))
-    if(status.workers?.length===2){$('runtime').add(new Option('2 checkpoint forks · Fly','forks',true,true));$('llm').disabled=!status.llm;fabric(status.workers,status.memory,[])}
+    if(status.workers?.length===2){$('runtime').add(new Option('2 checkpoint forks · Fly','forks',true,true));$('llm').disabled=!status.llm}
     if(status.profiles){$('nasa').textContent='NASA · asteroid vectors';$('nasa').disabled=false}
   }
 }catch{}
 $('connector').textContent=status?.profiles?'NASA NeoWs · '+status.profiles+' profiles · '+status.source:'Browser mode available · no API key required'
 $('runtime').onchange()
-if(!status?.workers?.length)fabric(null,status?.memory,[])
+if(!report)fabric(null,null,[],'Ready to run')
 lock(false)
 $('runtime').onchange()
 
 $('study').onclick=async()=>{
-  modal('Does evolution beat random search?',`<p>Apple M4 · Node 26.3 · 24 paired trials · 768 proposed programs</p><h3>Result: 12 wins in 24 trials</h3>
+  modal('Does evolution beat random search?',`<h3>Real digit workload · six seeds per policy</h3><p>Median vs full sort: evolution 11.99×; matched 14.23×. Median vs pruned shortlist: 1.006× and 1.067×. Evolution recommended retaining the shortlist in five of six runs. <a href="https://github.com/Kulraj69/multiverse/blob/main/USE_CASE.md">Method and raw digit evidence ↗</a></p><h3>Earlier synthetic study</h3><p>Apple M4 · Node 26.3 · 24 paired trials · 768 proposed programs</p><h3>Result: 12 wins in 24 trials</h3>
   <p>Both policies found fast programs. In this small search space, neither policy won consistently. Each dot compares one seed on the same workload. The center line marks a tie.</p>
   <div id="chart"></div>
   <h3>What did we control?</h3>
