@@ -59,3 +59,14 @@ test('recommendation export independently enforces evidence',()=>{
  assert.equal(recommendedGenome({audit:{...a,control:{interval:[1.04,1.4]}},g}),null)
  assert.equal(recommendedGenome({audit:a,g:[1,8,1,1]}),null)
 })
+
+import {sequential} from '../docs/sequential.mjs'
+test('sequential fallback uses one slot and preserves the independent digit audit',async()=>{
+ const opts={seed:131,kind:'digits',method:'evolve',generations:3,execution:'sequential'}
+ const report=await sequential(opts)
+ assert.equal(report.archive.length,12)
+ assert.ok(report.archive.every(r=>r.execution==='main-thread'))
+ assert.equal(report.final.audit.pass,383)
+ assert.equal(report.final.audit.baselineCheck.pass,383)
+ assert.equal(report.final.audit.control.pairs.length,21)
+})

@@ -34,7 +34,7 @@ Both strategies found much faster kernels than a full sort. The paired experimen
 
 ## Reliability update (1 January 2027)
 
-The digit audit now separately checks the pruned baseline against all 365 held-out queries and 18 edge probes. The recommendation download is enabled only with explicit baseline evidence. Rejected and unvalidated search candidates are inspectable, but cannot be downloaded as validated modules. Matched history comparisons require the same report schema, release, compute mode, seed, workload, generation count and dataset anchors. Saved M4 samples and executed runs have separate infrastructure labels. Worker and network timeouts recover the interface instead of leaving it locked.
+The digit audit now separately checks the pruned baseline against all 365 held-out queries and 18 edge probes. The recommendation download is enabled only with explicit baseline evidence. Rejected and unvalidated search candidates are inspectable, but cannot be downloaded as validated modules. Matched history comparisons require the same report schema, release, compute mode, seed, workload, generation count and dataset anchors. Saved M4 samples and executed runs have separate infrastructure labels. Worker and network timeouts recover the interface instead of leaving it locked. Browser workers have a startup handshake and fall back to an explicitly labeled sequential execution mode; this runs four logical policies in one slot, discards partial timings and never claims VM or worker parallelism. Small local CSV files can also fall back sequentially (200 KB and 40,000 gallery values). Larger files require working browser workers. The deploy benchmark retries transient HTTP 429 responses.
 
 ## Architecture
 

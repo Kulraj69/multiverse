@@ -1,6 +1,15 @@
 import {writeFile} from 'node:fs/promises'
 import {setTimeout as delay} from 'node:timers/promises'
 import {median} from '../docs/engine.mjs'
+async function requestRun(uri,params){
+  for(let attempt=0;attempt<4;attempt++){
+    const res=await fetch(new URL('/api/run?'+params,uri),{method:'POST',headers:{'x-multiverse':'1'},signal:AbortSignal.timeout(90000)})
+    if(res.status!==429)return res
+    await res.text()
+    await delay(4500)
+  }
+  throw Error('Benchmark busy or rate-limited after four attempts')
+}
 export async function benchmark(uri,release,distributed){
   const rows=[]
   const health=await fetch(new URL('/api/status',uri),{signal:AbortSignal.timeout(15000)}).then(r=>r.json())
@@ -11,7 +20,7 @@ export async function benchmark(uri,release,distributed){
         await delay(4200)
         const params=new URLSearchParams({kind:i?'uniform':'digits',seed,generations:3,method,execution})
         const start=Date.now()
-        const res=await fetch(new URL('/api/run?'+params,uri),{method:'POST',headers:{'x-multiverse':'1'},signal:AbortSignal.timeout(90000)})
+        const res=await requestRun(uri,params)
         if(!res.ok)throw Error('Benchmark HTTP '+res.status)
         const events=(await res.text()).trim().split('\n').map(JSON.parse)
         const report=events.find(e=>e.type==='done')?.report
@@ -28,7 +37,7 @@ export async function benchmark(uri,release,distributed){
   if(distributed){
     await delay(4200)
     const params=new URLSearchParams({kind:'clusters',seed:919,generations:3,method:'memory',execution:'forks'})
-    const result=await fetch(new URL('/api/run?'+params,uri),{method:'POST',headers:{'x-multiverse':'1'},signal:AbortSignal.timeout(90000)})
+    const result=await requestRun(uri,params)
     const events=(await result.text()).trim().split('\n').map(JSON.parse)
     const report=events.find(e=>e.type==='done')?.report
     if(report?.final?.ratio){

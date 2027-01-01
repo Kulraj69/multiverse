@@ -1,6 +1,7 @@
-import {REPORT_SCHEMA,matchedPeer} from './report.mjs?v=7'
-import {review} from './review.mjs?v=7'
-import {names,pick,source,experiment,reference,shortlist} from './engine.mjs?v=7'
+import {REPORT_SCHEMA,matchedPeer} from './report.mjs?v=8'
+import {sequential} from './sequential.mjs?v=8'
+import {review} from './review.mjs?v=8'
+import {names,pick,source,experiment,reference,shortlist} from './engine.mjs?v=8'
 const $=id=>document.getElementById(id), colors=['#76c6ff','#cd9cff','#54dfc7','#ffb063']
 const kinds={digits:'UCI digits',clusters:'Clustered',uniform:'Uniform',asteroids:'NASA profiles'}
 let rows=[],final=null,selected=null,running=false,stage='',log=[],tab='rank',report=null,opts={generations:3,kind:'digits'},place='',status=null
@@ -17,14 +18,14 @@ function display(){
     [final?'Holdout vs full sort':'Best search speedup',ratio(win?.ratio),final?.interval?'95% CI '+final.interval.map(ratio).join(' – '):'vs. full sort'],
     ['Batch latency',ms(win?.ms),win?.base?'Baseline '+ms(win.base):'Awaiting measurements'],
     ['Valid programs',rows.filter(x=>x.ratio).length+' / '+rows.length,rows.filter(x=>!x.ratio).length+' rejected by oracle'],
-    ['Generation',Math.ceil(rows.length/4)+' / '+opts.generations,opts.execution==='forks'?'2 VM slots · 4 agents':'4 parallel agents']]
+    ['Generation',Math.ceil(rows.length/4)+' / '+opts.generations,opts.execution==='forks'?'2 VM slots · 4 agents':opts.execution==='sequential'?'1 execution slot · 4 logical agents':'4 parallel agents']]
   $('stats').innerHTML=summary.map(([title,value,caption],i)=>`<div><label>${title}</label><strong class="${i===0?'lime':''}">${value}</strong><p>${caption}</p></div>`).join('')
   $('mode').textContent=stage
   const r=detail&&final?.id===detail.id?final:detail
   $('inspect').innerHTML='<div class="paneltop row"><h2>Program inspector</h2><span class="mono">'+(r?'G0'+r.gen+' / '+names[r.agent].toUpperCase():'WAITING')+'</span></div>'+(r?`<div class="info">
     <div class="row"><h3 style="color:${colors[r.agent]}">${names[r.agent]}</h3><span class="tag ${r.ratio&&(!r.audit||r.audit.pass===r.audit.total)?'lime':'red'}">${!r.ratio?'REJECTED':r===final?(r.audit&&r.audit.pass!==r.audit.total?'AUDIT FAILED':'HELD OUT'):'ELIGIBLE'}</span></div>
     <p>${!r.ratio?'Returned neighbors failed correctness checks. Excluded from selection.':['Scores all vectors, then sorts them by distance.','Maintains a sorted shortlist of the eight closest vectors.','Tracks the eight closest vectors in a max-heap.'][r.g[0]]+(r.g[2]&&r.g[0]?' Stops early on distant rows.':'')}</p>
-    ${[['Operator',r.op],['Execution',r.sprite?r.sprite.endsWith('-a')?'Fly fork A':'Fly fork B':report?.compute==='Browser'||(!report&&place==='Browser')?'Browser worker':'Worker thread'],['Loop unrolling',r.g[1]+'×'],['Oracle checks',r.pass+' / '+r.total],['Median batch',ms(r.ms)],['Speedup',ratio(r.ratio)]].map(x=>'<div class="kv"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('')}
+    ${[['Operator',r.op],['Execution',r.sprite?r.sprite.endsWith('-a')?'Fly fork A':'Fly fork B':r.execution==='main-thread'?'Browser main thread':report?.compute==='Browser'||(!report&&place==='Browser')?'Browser worker':'Worker thread'],['Loop unrolling',r.g[1]+'×'],['Oracle checks',r.pass+' / '+r.total],['Median batch',ms(r.ms)],['Speedup',ratio(r.ratio)]].map(x=>'<div class="kv"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('')}
     <button class="outline" id="view">Inspect source &amp; timings ↗</button></div>`:'<div class="info">Starting four isolated workers…</div>')
   if(r)$('view').onclick=()=>inspect(r)
   graph(detail);table()
@@ -113,8 +114,14 @@ function update(e){
   display()
 }
 async function inBrowser(config){
-  const workers=names.map(()=>new Worker(new URL('./worker.mjs?v=7',import.meta.url),{type:'module'}))
-  try{return await experiment(config,job=>new Promise((resolve,reject)=>{
+  const workers=names.map(()=>new Worker(new URL('./worker.mjs?v=8',import.meta.url),{type:'module'}))
+  try{
+    await Promise.all(workers.map(w=>new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('Browser worker startup timed out.')),8000)
+      w.onmessage=e=>{clearTimeout(timer);e.data?.ready?resolve():reject(Error('Unexpected worker response'))}
+      w.onerror=()=>{clearTimeout(timer);reject(Error('Browser worker failed to initialize.'))}
+    })))
+    return await experiment(config,job=>new Promise((resolve,reject)=>{
     const w=workers[job.agent]
     const timer=setTimeout(()=>reject(Error('Browser worker timed out. Try fewer generations.')),30000)
     w.onmessage=e=>{clearTimeout(timer);resolve(e.data)};w.onerror=()=>{clearTimeout(timer);reject(Error('Worker stopped. Reload to retry.'))};w.postMessage(job)
@@ -122,7 +129,7 @@ async function inBrowser(config){
 }
 async function remote(config){
   const res=await fetch('./api/run?'+new URLSearchParams(config),{method:'POST',headers:{'X-Multiverse':'1'},signal:AbortSignal.timeout(180000)})
-  if(!res.ok)throw Error(res.status===429?await res.text():'Server unavailable. Choose Browser workers or retry.')
+  if(!res.ok)throw Error(res.status===429?await res.text():'Server unavailable. Choose Browser sequential or retry.')
   const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
   let buf=''
   while(true){
@@ -153,16 +160,28 @@ $('start').onclick=async()=>{
   if(!$('seed').value||!$('seed').reportValidity())return
   review(null);lock(true);$('compare').textContent='';$('msg').textContent='';$('export').disabled=true
   opts={kind:$('kind').value,method:$('method').value,generations:Number($('generations').value),seed:Number($('seed').value)}
-  opts.execution=$('runtime').value==='forks'?'forks':'threads'
+  opts.execution=$('runtime').value==='forks'?'forks':$('runtime').value==='sequential'?'sequential':'threads'
   if(opts.method==='llm'){opts.generations=3;$('generations').value='3'}
-  place=$('runtime').value==='forks'?'Fly forks':$('runtime').value==='server'?status.runtime:'Browser'
+  place=$('runtime').value==='forks'?'Fly forks':$('runtime').value==='server'?status.runtime:opts.execution==='sequential'?'Browser sequential':'Browser'
   selected=null;final=null;rows=[];log=[];report=null;stage=place+' · Searching';tab='log';fabric(null,null,[],place);display()
   try{
-    const r=await ($('runtime').value!=='browser'?remote(opts):inBrowser(opts))
-    r.at=Date.now();r.compute=place;r.schema=REPORT_SCHEMA;r.release=place==='Browser'?'browser-v7':r.release||null
+    let r,fallback=false
+    if(place==='Browser'){
+      try{r=await inBrowser(opts)}
+      catch{
+        // Discard incomplete timings before changing execution context.
+        rows=[];log=[];final=null;selected=null;opts={...opts,execution:'sequential'};place='Browser sequential'
+        stage=place+' · Searching';fabric(null,null,[],place);$('msg').textContent='Browser workers unavailable; restarting sequentially on this device.';display()
+        fallback=true;r=await sequential(opts,update)
+      }
+    }else if(place==='Browser sequential')r=await sequential(opts,update)
+    else r=await remote(opts)
+    r.at=Date.now();r.compute=place;r.schema=REPORT_SCHEMA;r.release=place.startsWith('Browser')?'browser-v8':r.release||null
+
     history=[r,...history].slice(0,15)
     try{localStorage.setItem('multiverse-v1',JSON.stringify(history))}catch{}
     restore(r,place+' · Complete')
+    if(fallback)$('msg').textContent='Browser worker startup failed; completed using one sequential browser execution slot.'
     if(!r.final)$('msg').textContent='All programs failed the oracle. Try a different seed.'
     else if(!r.final.ratio)$('msg').textContent='Finalist failed held-out correctness. No validated speedup.'
   }catch(err){$('msg').textContent=err.message;stage='Interrupted';display()}
@@ -170,7 +189,7 @@ $('start').onclick=async()=>{
 }
 $('export').onclick=()=>save('multiverse-'+opts.seed+'.json',JSON.stringify(report,null,2))
 $('runtime').onchange=()=>{
-  $('nasa').disabled=$('runtime').value==='browser'||!status?.profiles
+  $('nasa').disabled=['browser','sequential'].includes($('runtime').value)||!status?.profiles
   $('mem').disabled=$('runtime').value!=='forks'
   if($('mem').disabled&&$('method').value==='memory')$('method').value='evolve'
   $('llm').disabled=$('runtime').value!=='forks'||!status?.llm
@@ -179,7 +198,7 @@ $('runtime').onchange=()=>{
 }
 lock(true)
 try{
-  const r=await fetch('./example.json?v=7').then(r=>r.json())
+  const r=await fetch('./example.json?v=8').then(r=>r.json())
   restore(r,'Saved M4 sample')
   $('msg').textContent='Showing a saved '+kinds[r.opts.kind]+' sample. Run to measure your selected compute.'
 }catch{$('msg').textContent='Run an experiment to start.'}

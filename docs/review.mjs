@@ -1,5 +1,5 @@
-import {compile,reference,source,recommendedGenome} from './engine.mjs?v=7'
-import {auditSummary} from './report.mjs?v=7'
+import {compile,reference,source,recommendedGenome} from './engine.mjs?v=8'
+import {auditSummary} from './report.mjs?v=8'
 import {pixels,labels,digits} from './digits.mjs'
 const $=id=>document.getElementById(id)
 const gallery=digits(0,true,1).points
@@ -50,15 +50,32 @@ $('file').onchange=async e=>{
   out.textContent='Testing local kernels…'
   let w
   try{
-    w=new Worker(new URL('./private.mjs?v=7',import.meta.url),{type:'module'})
-    const a=await new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>reject(Error('Local benchmark timed out. Try a smaller CSV.')),90000)
-      w.onmessage=e=>{clearTimeout(timer);resolve(e.data)}
-      w.onerror=()=>{clearTimeout(timer);reject(Error('Worker failed. Reload and retry.'))}
-      w.postMessage(file)
-    })
+    w=new Worker(new URL('./private.mjs?v=8',import.meta.url),{type:'module'})
+    let a
+    try{
+      await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error('Worker startup timed out')),8000)
+        w.onmessage=e=>{clearTimeout(timer);e.data?.ready?resolve():reject(Error('Unexpected worker response'))}
+        w.onerror=()=>{clearTimeout(timer);reject(Error('Worker failed to initialize'))}
+      })
+      a=await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error('Local benchmark timed out. Try a smaller CSV.')),90000)
+        w.onmessage=e=>{clearTimeout(timer);resolve(e.data)}
+        w.onerror=()=>{clearTimeout(timer);reject(Error('Worker failed. Reload and retry.'))}
+        w.postMessage(file)
+      })
+    }catch(err){
+      w.terminate()
+      if(file.size>200000)throw Error('Browser workers unavailable for this CSV. Try a file under 200 KB for sequential mode.')
+      out.textContent='Worker unavailable; testing sequentially in this tab…'
+      await new Promise(resolve=>setTimeout(resolve,0))
+      const {tune,parseCSV}=await import('./private.mjs?v=8')
+      const text=await file.text(), parsed=parseCSV(text)
+      if(parsed.train.points.length>40000)throw Error('Sequential CSV fallback is limited to 40,000 gallery values.')
+      a={...tune(text),sequential:true}
+    }
     if(a.error)throw Error(a.error)
-    out.textContent=a.rows+' gallery rows × '+a.d+' features · '+auditSummary(a)
+    out.textContent=(a.sequential?'Sequential browser · ':'Browser worker · ')+a.rows+' gallery rows × '+a.d+' features · '+auditSummary(a)
     offer(download,recommendedGenome({g:a.g,audit:a}))
   }catch(err){out.textContent=err.message}
   finally{w?.terminate();input.disabled=false;input.value=''}

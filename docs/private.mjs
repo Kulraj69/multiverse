@@ -1,4 +1,4 @@
-import {audit,measure,propose} from './engine.mjs?v=7'
+import {audit,measure,propose} from './engine.mjs?v=8'
 
 export function parseCSV(text){
   const lines=text.trim().split(/\r?\n/)
@@ -34,4 +34,5 @@ if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
     try{self.postMessage(tune(await file.text()))}
     catch(e){self.postMessage({error:e.message})}
   }
+  self.postMessage({ready:true})
 }

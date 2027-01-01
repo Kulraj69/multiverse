@@ -1,5 +1,5 @@
 // Pure presentation helpers preserve evidence and distinguish incomplete audits.
-export const REPORT_SCHEMA=7
+export const REPORT_SCHEMA=8
 export function auditSummary(a){
   if(!a)return 'Run UCI digits to compare against a pruned shortlist and check 365 unseen examples.'
   if(!a.baseline)return 'Earlier run · unpruned control · '+a.decision
